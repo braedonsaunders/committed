@@ -68,18 +68,18 @@ export type Metric = {
 };
 
 export const METRICS: Metric[] = [
-	{ key: 'score', label: 'Score', short: 'Score', unit: 'score', hint: 'A blend of every metric, ranked against this location. Tune the recipe.', hue: '#3ef0a0' },
-	{ key: 'commits', label: 'Commits', short: 'Commits', unit: 'commits', hint: 'Public commits over the last year. No caps.', hue: '#4ade80' },
-	{ key: 'merged', label: 'Merged PRs', short: 'Merged', unit: 'merged PRs', hint: 'Pull requests that landed, in any public repository.', hue: '#a78bfa' },
-	{ key: 'reviews', label: 'Reviews', short: 'Reviews', unit: 'reviews', hint: 'Pull request reviews given to others.', hue: '#fbbf24' },
-	{ key: 'reach', label: 'Reach', short: 'Reach', unit: 'stars reached', hint: 'Combined stars of the repositories they committed to. Working on what people use.', hue: '#38bdf8' },
-	{ key: 'repos', label: 'Repos', short: 'Repos', unit: 'repos', hint: 'Distinct repositories they committed to.', hue: '#f472b6' },
-	{ key: 'activeDays', label: 'Active days', short: 'Days', unit: 'active days', hint: 'Days with at least one contribution, out of 365.', hue: '#2dd4bf' },
-	{ key: 'stars', label: 'Stars earned', short: 'Stars', unit: 'stars', hint: 'Stars on repositories they own.', hue: '#facc15' },
-	{ key: 'prs', label: 'PRs opened', short: 'PRs', unit: 'PRs', hint: 'Pull requests opened, merged or not.', hue: '#c084fc' },
-	{ key: 'issues', label: 'Issues', short: 'Issues', unit: 'issues', hint: 'Issues opened.', hue: '#fb923c' },
-	{ key: 'private', label: 'Private', short: 'Private', unit: 'private', hint: 'Contributions to private repositories (GitHub only gives a total).', hue: '#94a3b8' },
-	{ key: 'followers', label: 'Followers', short: 'Followers', unit: 'followers', hint: 'GitHub followers.', hue: '#e879f9' }
+	{ key: 'score', label: 'Score', short: 'Score', unit: 'score', hint: 'A blend of every metric, ranked against this location. Tune the recipe.', hue: '#10b981' },
+	{ key: 'commits', label: 'Commits', short: 'Commits', unit: 'commits', hint: 'Public commits over the last year. No caps.', hue: '#16a34a' },
+	{ key: 'merged', label: 'Merged PRs', short: 'Merged', unit: 'merged PRs', hint: 'Pull requests that landed, in any public repository.', hue: '#7c3aed' },
+	{ key: 'reviews', label: 'Reviews', short: 'Reviews', unit: 'reviews', hint: 'Pull request reviews given to others.', hue: '#d97706' },
+	{ key: 'reach', label: 'Reach', short: 'Reach', unit: 'stars reached', hint: 'Combined stars of the repositories they committed to. Working on what people use.', hue: '#0284c7' },
+	{ key: 'repos', label: 'Repos', short: 'Repos', unit: 'repos', hint: 'Distinct repositories they committed to.', hue: '#db2777' },
+	{ key: 'activeDays', label: 'Active days', short: 'Days', unit: 'active days', hint: 'Days with at least one contribution, out of 365.', hue: '#0d9488' },
+	{ key: 'stars', label: 'Stars earned', short: 'Stars', unit: 'stars', hint: 'Stars on repositories they own.', hue: '#ca8a04' },
+	{ key: 'prs', label: 'PRs opened', short: 'PRs', unit: 'PRs', hint: 'Pull requests opened, merged or not.', hue: '#9333ea' },
+	{ key: 'issues', label: 'Issues', short: 'Issues', unit: 'issues', hint: 'Issues opened.', hue: '#ea580c' },
+	{ key: 'private', label: 'Private', short: 'Private', unit: 'private', hint: 'Contributions to private repositories (GitHub only gives a total).', hue: '#64748b' },
+	{ key: 'followers', label: 'Followers', short: 'Followers', unit: 'followers', hint: 'GitHub followers.', hue: '#c026d3' }
 ];
 
 export const PRIMARY: MetricKey[] = ['score', 'commits', 'merged', 'reviews', 'reach', 'repos', 'activeDays'];

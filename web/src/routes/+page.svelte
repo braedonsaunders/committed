@@ -29,6 +29,7 @@
 
 	const WORDS = ['commit', 'merge', 'review', 'repo', 'star'];
 	let w = $state(0);
+	let widths = $state<number[]>([]);
 	$effect(() => {
 		const id = setInterval(() => (w = (w + 1) % WORDS.length), 2400);
 		return () => clearInterval(id);
@@ -53,8 +54,8 @@
 		{#if data.index.preview}<div class="preview"><i></i>Design preview · fictional developers</div>{/if}
 		<h1>
 			<span class="l1">Every</span>
-			<span class="roll" aria-live="polite">
-				{#each WORDS as word, i}<span class:on={i === w} class:past={i === (w + WORDS.length - 1) % WORDS.length}>{word}</span>{/each}
+			<span class="roll" aria-live="polite" style="width:{widths[w] ? widths[w] + 'px' : 'auto'}">
+				{#each WORDS as word, i}<span bind:offsetWidth={widths[i]} class:on={i === w} class:past={i === (w + WORDS.length - 1) % WORDS.length}>{word}</span>{/each}
 			</span>
 			<span class="l3">counts.</span>
 		</h1>
@@ -89,14 +90,13 @@
 	<a href="/{l.slug}" class="card" style="--i:{i}" onpointermove={spot}>
 		<span class="top">
 			<span class="flag">{l.flag}</span>
-			<span class="nm">{l.name}</span>
+			<span class="nm">{l.name}<span class="lc"><b class="num">{fmt(l.commits)}</b> commits</span></span>
 			<span class="go">→</span>
 		</span>
 		<span class="spark"><Sparkline values={l.leader.weeks} width={240} height={40} delay={200 + i * 40} /></span>
 		<span class="lead">
 			<Avatar login={l.leader.login} name={l.leader.name} src={l.leader.avatar} size={22} />
 			<span class="ln">{l.leader.name ?? l.leader.login}</span>
-			<span class="lc"><b class="num">{fmt(l.commits)}</b> commits</span>
 		</span>
 	</a>
 {/snippet}
@@ -133,9 +133,8 @@
 <style>
 	.hero {
 		position: relative;
-		padding: 96px 0 72px;
+		padding: 52px 0 40px;
 		overflow: hidden;
-		min-height: 78vh;
 	}
 	.field {
 		position: absolute;
@@ -157,7 +156,7 @@
 		font-size: 12px;
 		color: var(--accent);
 		border: 1px solid color-mix(in oklab, var(--accent) 28%, transparent);
-		background: color-mix(in oklab, var(--accent) 7%, rgba(7, 8, 10, 0.6));
+		background: color-mix(in oklab, var(--accent) 7%, rgba(250, 250, 248, 0.6));
 		backdrop-filter: blur(8px);
 		animation: in 800ms var(--ease) both;
 	}
@@ -174,18 +173,20 @@
 		}
 	}
 	h1 {
-		margin: 28px 0 22px;
-		font-size: clamp(56px, 11vw, 148px);
+		margin: 20px 0 16px;
+		font-size: clamp(44px, 7vw, 92px);
 		font-weight: 650;
-		letter-spacing: -0.06em;
-		line-height: 0.9;
+		letter-spacing: -0.055em;
+		line-height: 1;
 		display: flex;
-		flex-direction: column;
-		align-items: center;
+		flex-wrap: wrap;
+		justify-content: center;
+		align-items: baseline;
+		column-gap: 0.24em;
 	}
 	.l1,
 	.l3 {
-		background: linear-gradient(180deg, #fff 40%, #8d929c);
+		background: linear-gradient(180deg, #0b0c0f 45%, #5d6270);
 		-webkit-background-clip: text;
 		background-clip: text;
 		color: transparent;
@@ -197,15 +198,17 @@
 	.roll {
 		position: relative;
 		display: grid;
-		height: 1em;
+		height: 1.12em;
 		overflow: hidden;
-		padding: 0 0.04em 0.12em;
-		box-sizing: content-box;
+		justify-items: center;
+		transition: width 700ms var(--ease);
 		animation: in 1s var(--ease) 120ms both;
 	}
 	.roll span {
 		grid-area: 1 / 1;
-		background: linear-gradient(100deg, var(--accent), #7dd3fc 60%, #c4b5fd);
+		padding: 0 0.16em 0 0.02em;
+		white-space: nowrap;
+		background: linear-gradient(100deg, var(--accent), #0ea5e9 55%, #8b5cf6);
 		-webkit-background-clip: text;
 		background-clip: text;
 		color: transparent;
@@ -244,7 +247,7 @@
 	}
 	.finder {
 		position: relative;
-		margin-top: 40px;
+		margin-top: 28px;
 		width: min(520px, 100%);
 		display: flex;
 		align-items: center;
@@ -252,11 +255,11 @@
 		height: 56px;
 		padding: 0 14px 0 18px;
 		border-radius: 16px;
-		background: rgba(14, 15, 18, 0.75);
+		background: rgba(255, 255, 255, 0.85);
 		border: 1px solid var(--line-2);
 		backdrop-filter: blur(14px);
 		color: var(--dim);
-		box-shadow: 0 20px 60px -30px rgba(0, 0, 0, 0.9);
+		box-shadow: 0 20px 60px -30px rgba(20, 28, 45, 0.16);
 		transition: border-color 300ms, box-shadow 400ms;
 		animation: in 1s var(--ease) 480ms both;
 	}
@@ -284,9 +287,9 @@
 		margin: 0;
 		padding: 6px;
 		border-radius: 14px;
-		background: rgba(17, 18, 22, 0.96);
+		background: rgba(255, 255, 255, 0.96);
 		border: 1px solid var(--line-2);
-		box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.8);
+		box-shadow: 0 30px 80px -20px rgba(20, 28, 45, 0.16);
 		text-align: left;
 		z-index: 5;
 	}
@@ -315,7 +318,7 @@
 	.stats {
 		display: flex;
 		gap: 36px;
-		margin-top: 44px;
+		margin-top: 28px;
 		color: var(--dim);
 		font-size: 13px;
 		flex-wrap: wrap;
@@ -330,7 +333,7 @@
 	}
 
 	.grid-sec {
-		margin-top: 72px;
+		margin-top: 40px;
 	}
 	.grid-sec header {
 		display: flex;
@@ -364,8 +367,9 @@
 		border-radius: 18px;
 		border: 1px solid var(--line);
 		background:
-			radial-gradient(360px circle at var(--mx, -100px) var(--my, -100px), color-mix(in oklab, var(--accent) 10%, transparent), transparent 60%),
-			linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01));
+			radial-gradient(360px circle at var(--mx, -100px) var(--my, -100px), color-mix(in oklab, var(--accent) 9%, transparent), transparent 60%),
+			var(--surface);
+		box-shadow: 0 1px 2px rgba(20, 28, 45, 0.04), 0 8px 24px -16px rgba(20, 28, 45, 0.14);
 		transition: border-color 300ms, transform 400ms var(--ease), box-shadow 400ms;
 		animation: in 800ms var(--ease) calc(var(--i) * 45ms) both;
 		overflow: hidden;
@@ -385,11 +389,23 @@
 	}
 	.nm {
 		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
 		font-weight: 600;
 		font-size: 16px;
 		letter-spacing: -0.01em;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.nm .lc {
+		font-weight: 400;
+		letter-spacing: 0;
 	}
 	.go {
+		position: absolute;
+		right: 16px;
 		color: var(--dim);
 		transform: translateX(-6px);
 		opacity: 0;

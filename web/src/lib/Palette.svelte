@@ -97,7 +97,7 @@
 		position: fixed;
 		inset: 0;
 		z-index: 60;
-		background: rgba(4, 5, 7, 0.6);
+		background: rgba(236, 238, 242, 0.55);
 		backdrop-filter: blur(8px);
 	}
 	.pal {
@@ -108,9 +108,9 @@
 		translate: -50% 0;
 		width: min(600px, calc(100% - 32px));
 		border-radius: 18px;
-		background: rgba(17, 18, 22, 0.92);
+		background: rgba(255, 255, 255, 0.92);
 		border: 1px solid var(--line-2);
-		box-shadow: 0 40px 120px -20px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.02), 0 0 80px -30px var(--accent);
+		box-shadow: 0 40px 120px -20px rgba(20, 28, 45, 0.16), 0 0 0 1px rgba(15, 20, 30, 0.022), 0 0 80px -30px var(--accent);
 		backdrop-filter: blur(24px) saturate(1.4);
 		overflow: hidden;
 	}

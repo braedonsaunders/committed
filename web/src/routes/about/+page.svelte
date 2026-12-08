@@ -204,9 +204,9 @@
 		letter-spacing: 0.06em;
 		padding: 2px 6px;
 		border-radius: 6px;
-		color: #fca5a5;
-		background: rgba(248, 113, 113, 0.1);
-		border: 1px solid rgba(248, 113, 113, 0.2);
+		color: #dc2626;
+		background: rgba(220, 38, 38, 0.06);
+		border: 1px solid rgba(220, 38, 38, 0.2);
 	}
 	.small {
 		font-size: 13.5px !important;

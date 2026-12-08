@@ -30,7 +30,7 @@
 		transform-origin: center;
 	}
 	.l0 {
-		fill: rgba(255, 255, 255, 0.045);
+		fill: rgba(15, 20, 30, 0.050);
 	}
 	.l1 {
 		fill-opacity: 0.22;

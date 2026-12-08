@@ -133,16 +133,16 @@
 		animation: rise 700ms var(--ease) calc(var(--i) * 28ms) both;
 	}
 	.row:hover {
-		background: var(--panel);
+		background: var(--surface);
 		border-color: var(--line);
 	}
 	.row.open {
-		background: linear-gradient(180deg, var(--panel-2), var(--panel));
+		background: var(--surface);
 		border-color: var(--line-2);
-		box-shadow: 0 30px 80px -50px var(--accent);
+		box-shadow: 0 1px 2px rgba(20, 28, 45, 0.05), 0 24px 60px -36px color-mix(in oklab, var(--accent) 45%, rgba(20, 28, 45, 0.3));
 	}
 	.row.real .nm {
-		color: white;
+		color: var(--text);
 	}
 	.line {
 		width: 100%;
@@ -169,7 +169,7 @@
 	}
 	.delta {
 		font-size: 10.5px;
-		color: #f87171;
+		color: #dc2626;
 		opacity: 0.75;
 	}
 	.delta.up {
@@ -240,9 +240,9 @@
 		letter-spacing: 0.06em;
 		padding: 2px 6px;
 		border-radius: 6px;
-		color: #fca5a5;
-		background: rgba(248, 113, 113, 0.1);
-		border: 1px solid rgba(248, 113, 113, 0.2);
+		color: #dc2626;
+		background: rgba(220, 38, 38, 0.06);
+		border: 1px solid rgba(220, 38, 38, 0.2);
 	}
 	.tag.live {
 		color: var(--accent);
@@ -282,7 +282,7 @@
 		width: 100%;
 		height: 3px;
 		border-radius: 3px;
-		background: rgba(255, 255, 255, 0.05);
+		background: rgba(15, 20, 30, 0.055);
 		overflow: hidden;
 		display: flex;
 		justify-content: flex-end;
@@ -379,7 +379,7 @@
 	.bar {
 		height: 6px;
 		border-radius: 6px;
-		background: rgba(255, 255, 255, 0.05);
+		background: rgba(15, 20, 30, 0.055);
 		overflow: hidden;
 	}
 	.bar span {
@@ -424,7 +424,7 @@
 		grid-column: 1 / -1;
 		height: 3px;
 		border-radius: 3px;
-		background: rgba(255, 255, 255, 0.04);
+		background: rgba(15, 20, 30, 0.044);
 	}
 	.rb span {
 		display: block;

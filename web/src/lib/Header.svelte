@@ -36,7 +36,7 @@
 		border-bottom: 1px solid transparent;
 	}
 	header.scrolled {
-		background: rgba(7, 8, 10, 0.72);
+		background: rgba(250, 250, 248, 0.72);
 		backdrop-filter: blur(18px) saturate(1.5);
 		border-bottom-color: var(--line);
 	}

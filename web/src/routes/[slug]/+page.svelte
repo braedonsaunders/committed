@@ -152,6 +152,7 @@
 <section class="hero">
 	<div class="field"><HeatField intensity={0.9} /></div>
 	<div class="wrap inner">
+		<div class="left">
 		<div class="kicker" in:fade={{ duration: 600 }}>
 			<span class="flag">{loc.flag}</span>
 			<span>{kindLabel}{#if loc.parent} · {loc.parent}{/if}</span>
@@ -169,6 +170,7 @@
 			</span>
 			— no caps, nobody hidden.
 		</p>
+		</div>
 		<div class="kpis">
 			<div><span class="v"><Counter value={totals.commits} duration={1800} /></span><span class="k">commits</span></div>
 			<div><span class="v"><Counter value={totals.merged} duration={1800} /></span><span class="k">merged PRs</span></div>
@@ -277,7 +279,7 @@
 <style>
 	.hero {
 		position: relative;
-		padding: 64px 0 40px;
+		padding: 28px 0 22px;
 		overflow: hidden;
 	}
 	.field {
@@ -286,6 +288,10 @@
 	}
 	.inner {
 		position: relative;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: end;
+		gap: 32px;
 	}
 	.kicker {
 		display: flex;
@@ -330,12 +336,12 @@
 		}
 	}
 	h1 {
-		margin: 22px 0 10px;
-		font-size: clamp(56px, 10vw, 128px);
+		margin: 12px 0 8px;
+		font-size: clamp(44px, 6.4vw, 76px);
 		font-weight: 650;
 		letter-spacing: -0.055em;
 		line-height: 0.92;
-		background: linear-gradient(180deg, #fff 30%, color-mix(in oklab, var(--accent) 55%, #9aa0aa) 130%);
+		background: linear-gradient(180deg, #0b0c0f 35%, color-mix(in oklab, var(--accent) 70%, #0b0c0f) 140%);
 		-webkit-background-clip: text;
 		background-clip: text;
 		color: transparent;
@@ -351,7 +357,7 @@
 	}
 	.lede {
 		margin: 0;
-		font-size: clamp(17px, 2vw, 21px);
+		font-size: clamp(15px, 1.5vw, 17px);
 		color: var(--muted);
 		letter-spacing: -0.01em;
 		display: flex;
@@ -374,10 +380,10 @@
 		color: transparent;
 	}
 	.kpis {
-		display: flex;
-		gap: 48px;
-		margin-top: 40px;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: repeat(4, auto);
+		gap: 6px 36px;
+		padding-bottom: 6px;
 	}
 	.kpis div {
 		display: flex;
@@ -385,12 +391,12 @@
 		gap: 4px;
 	}
 	.kpis .v {
-		font-size: 30px;
+		font-size: 24px;
 		font-weight: 600;
 		letter-spacing: -0.03em;
 	}
 	.kpis .k {
-		font-size: 12px;
+		font-size: 11px;
 		color: var(--dim);
 		text-transform: uppercase;
 		letter-spacing: 0.08em;
@@ -398,16 +404,16 @@
 
 	.podium-wrap {
 		position: relative;
-		margin-top: 24px;
+		margin-top: 6px;
 	}
 
 	.controls {
 		position: sticky;
 		top: 64px;
 		z-index: 30;
-		margin-top: 48px;
+		margin-top: 24px;
 		padding: 14px 0 12px;
-		background: linear-gradient(180deg, rgba(7, 8, 10, 0.9), rgba(7, 8, 10, 0.78));
+		background: linear-gradient(180deg, rgba(250, 250, 248, 0.9), rgba(250, 250, 248, 0.78));
 		backdrop-filter: blur(18px) saturate(1.4);
 		border-block: 1px solid var(--line);
 	}
@@ -481,8 +487,8 @@
 		left: 0;
 		height: 34px;
 		border-radius: 10px;
-		background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
-		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px -10px var(--accent), inset 0 -1px 0 color-mix(in oklab, var(--accent) 60%, transparent);
+		background: linear-gradient(180deg, rgba(15, 20, 30, 0.090), rgba(15, 20, 30, 0.055));
+		box-shadow: inset 0 1px 0 rgba(15, 20, 30, 0.088), 0 8px 24px -10px var(--accent), inset 0 -1px 0 color-mix(in oklab, var(--accent) 60%, transparent);
 		opacity: 0;
 	}
 	.pill.ready {
@@ -499,9 +505,9 @@
 		min-width: 180px;
 		padding: 6px;
 		border-radius: 12px;
-		background: rgba(17, 18, 22, 0.96);
+		background: rgba(255, 255, 255, 0.96);
 		border: 1px solid var(--line-2);
-		box-shadow: 0 20px 60px -10px rgba(0, 0, 0, 0.7);
+		box-shadow: 0 20px 60px -10px rgba(20, 28, 45, 0.16);
 		backdrop-filter: blur(20px);
 		z-index: 50;
 	}
@@ -617,7 +623,7 @@
 		width: 30px;
 		height: 18px;
 		border-radius: 999px;
-		background: rgba(255, 255, 255, 0.08);
+		background: rgba(15, 20, 30, 0.088);
 		border: 1px solid var(--line-2);
 		position: relative;
 		transition: background 250ms;
@@ -672,7 +678,7 @@
 		background: var(--panel);
 	}
 	.rc.on {
-		color: var(--bg);
+		color: white;
 		background: var(--accent);
 		font-weight: 550;
 	}
@@ -722,7 +728,7 @@
 		margin: 0;
 		height: 4px;
 		border-radius: 4px;
-		background: linear-gradient(90deg, var(--h) calc(var(--v) * 100%), rgba(255, 255, 255, 0.08) calc(var(--v) * 100%));
+		background: linear-gradient(90deg, var(--h) calc(var(--v) * 100%), rgba(15, 20, 30, 0.088) calc(var(--v) * 100%));
 		outline: none;
 	}
 	input[type='range']::-webkit-slider-thumb {
@@ -798,12 +804,19 @@
 		font-size: 12px;
 		margin-top: 36px;
 	}
-	@media (max-width: 640px) {
-		.kpis {
-			gap: 24px;
+	@media (max-width: 900px) {
+		.inner {
+			grid-template-columns: 1fr;
+			gap: 18px;
 		}
+		.kpis {
+			grid-template-columns: repeat(2, auto);
+			justify-content: start;
+		}
+	}
+	@media (max-width: 640px) {
 		.kpis .v {
-			font-size: 22px;
+			font-size: 20px;
 		}
 		.controls {
 			position: relative;
