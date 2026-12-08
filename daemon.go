@@ -30,15 +30,19 @@ import (
 )
 
 const (
-	cohortSize     = 1000
-	cohortMaxAge   = 7 * 24 * time.Hour
-	activeWithin   = 30 * 24 * time.Hour
-	activeEvery    = 24 * time.Hour
-	dormantEvery   = 7 * 24 * time.Hour
-	deadAfter      = 6 // failures before a user is left out of a place as skipped
-	writeEvery     = 10 * time.Minute
-	rebaseCapacity = 2.5  // batch weight per rebase request; a light user weighs 1
-	mtdCapacity    = 12.0 // batch weight per month-to-date request
+	cohortSize   = 1000
+	cohortMaxAge = 7 * 24 * time.Hour
+	activeWithin = 30 * 24 * time.Hour
+	activeEvery  = 24 * time.Hour
+	dormantEvery = 7 * 24 * time.Hour
+	deadAfter    = 6 // failures before a user is left out of a place as skipped
+	writeEvery   = 10 * time.Minute
+	// Every request costs about one rate-limit point however many users it
+	// covers, and points (5,000 an hour) are the binding limit, so batches are
+	// as big as GitHub's 10-second request timeout allows. Weights estimate a
+	// user's share of that time from their commits.
+	rebaseCapacity = 2.0
+	mtdCapacity    = 2.0
 )
 
 var priority = []string{"canada", "united states", "india", "germany", "uk", "japan", "brazil", "france", "australia", "china", "netherlands", "spain", "italy", "poland", "sweden"}
@@ -376,9 +380,9 @@ func (d *daemon) classify(e *entry, now time.Time) (task, bool) {
 
 func weight(t task) float64 {
 	if t.rebase {
-		return 1 + float64(t.e.commits)/1000
+		return 0.15 + float64(t.e.commits)/4000
 	}
-	return 1 + float64(t.e.commits)/12/300
+	return 0.08 + float64(t.e.commits)/12/2000
 }
 
 // next hands a worker its next batch: users of the most urgent class, packed by weight.
@@ -637,6 +641,7 @@ func tail(s string, n int) string {
 }
 
 func (d *daemon) statusLoop() {
+	var lastQ, lastC int64
 	for {
 		time.Sleep(time.Minute)
 		d.mu.Lock()
@@ -656,7 +661,10 @@ func (d *daemon) statusLoop() {
 		d.mu.Unlock()
 		limit, used, inflight, limited, failedReq := d.gov.Status()
 		mins := time.Since(d.started).Minutes()
-		log.Printf("status: places %d/%d | todo new %d, new month %d, stale %d | fetched %d (%.0f/min) failed %d | concurrency %.1f inflight %d, %.0fs of responses | limited %d errors %d",
-			written, len(d.places), classes[0], classes[1], classes[2], d.fetched.Load(), float64(d.fetched.Load())/mins, d.failed.Load(), limit, inflight, used, limited, failedReq)
+		q, c := d.led.Stats()
+		dq, dc := q-lastQ, c-lastC
+		lastQ, lastC = q, c
+		log.Printf("status: places %d/%d | todo new %d, new month %d, stale %d | fetched %d (%.0f/min) failed %d | concurrency %.1f inflight %d, %.0fs of responses | %d queries %d points | limited %d errors %d",
+			written, len(d.places), classes[0], classes[1], classes[2], d.fetched.Load(), float64(d.fetched.Load())/mins, d.failed.Load(), limit, inflight, used, dq, dc, limited, failedReq)
 	}
 }

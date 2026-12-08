@@ -12,13 +12,15 @@ import (
 func TestWaitsForRateLimit(t *testing.T) {
 	defer func() { sleep, resumeAt, secondaryHits = time.Sleep, time.Time{}, 0 }()
 	reset := strconv.FormatInt(time.Now().Add(20*time.Minute).Unix(), 10)
+	soon := strconv.FormatInt(time.Now().Add(2*time.Minute).Unix(), 10)
 	for _, test := range []struct {
 		status int
 		header map[string]string
 		wait   time.Duration
 	}{
 		{200, map[string]string{"X-RateLimit-Remaining": "1", "X-RateLimit-Reset": reset}, 0},
-		{200, map[string]string{"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": reset}, 20 * time.Minute},
+		{200, map[string]string{"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": reset}, 5 * time.Minute}, // capped: then it checks again
+		{200, map[string]string{"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": soon}, 2 * time.Minute},
 		{403, map[string]string{"Retry-After": "120"}, 2 * time.Minute},
 		{403, map[string]string{"X-RateLimit-Remaining": "500"}, time.Minute},
 	} {

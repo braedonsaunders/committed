@@ -96,8 +96,9 @@ func MakeRequester(client *http.Client) Requester {
 		} else if resp.Header.Get("X-RateLimit-Remaining") == "0" {
 			// GraphQL refuses with a 200 until the reset:
 			// https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api#exceeding-the-rate-limit
+			// at most five minutes at a time: around the hourly reset GitHub can report a stale reset time
 			reset, _ := strconv.Atoi(resp.Header.Get("X-RateLimit-Reset"))
-			pauseUntil(time.Unix(int64(reset), 0))
+			pauseUntil(minTime(time.Unix(int64(reset), 0), time.Now().Add(5*time.Minute)))
 		}
 		// secondary rate limits without Retry-After back off exponentially (above):
 		// https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api#secondary-rate-limits
@@ -112,4 +113,11 @@ func MakeRequester(client *http.Client) Requester {
 
 		return bodyText, nil
 	}
+}
+
+func minTime(a, b time.Time) time.Time {
+	if a.Before(b) {
+		return a
+	}
+	return b
 }

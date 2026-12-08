@@ -9,4 +9,23 @@ target=--prod; [ "${1:-}" = "--preview" ] && target=
 node scripts/assemble.mjs
 node scripts/world.mjs
 pnpm build
-vercel deploy --prebuilt $target --yes
+
+# Vercel's file store can hold a bad entry for a hash: it treats the file as
+# uploaded, stores nothing and then fails with "Missing files". A trailing
+# newline gives those files new bytes (still the same JSON), so retry with that.
+for attempt in 1 2 3; do
+  if out=$(vercel deploy --prebuilt $target --yes --debug 2>&1); then
+    echo "$out" | grep -oE 'https://[a-z0-9-]+\.vercel\.app' | tail -1
+    exit 0
+  fi
+  missing=$(echo "$out" | grep -oE '"missing":\[[^]]*\]' | tail -1 | grep -oE '[0-9a-f]{40}' || true)
+  if [ -z "$missing" ]; then
+    echo "$out" | grep -vE '^\[client-debug\]|^> \[debug\]' | tail -20
+    exit 1
+  fi
+  echo "Vercel refused $(echo "$missing" | wc -l | tr -d ' ') file(s); giving them new bytes and retrying"
+  find .vercel/output/static -type f -exec shasum {} + | while read -r sum file; do
+    if echo "$missing" | grep -qx "$sum"; then printf '\n' >> "$file"; fi
+  done
+done
+exit 1
