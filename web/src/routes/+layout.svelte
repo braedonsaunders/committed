@@ -2,6 +2,12 @@
 	import '../app.css';
 	import Header from '#lib/Header.svelte';
 	import Palette from '#lib/Palette.svelte';
+	import { dev } from '$app/environment';
+	import { injectAnalytics } from '@vercel/analytics/sveltekit';
+	import { injectSpeedInsights } from '@vercel/speed-insights/sveltekit';
+
+	injectAnalytics({ mode: dev ? 'development' : 'production' });
+	injectSpeedInsights();
 
 	let { data, children } = $props();
 	let open = $state(false);
