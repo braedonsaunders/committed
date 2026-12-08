@@ -7,6 +7,7 @@
 	import type { MetricKey } from '#lib/data';
 	import { fmt, full, langColor, locationPath, metric, profilePath } from '#lib/data';
 	import { SITE_NAME, abs } from '#lib/site';
+	import { PHRASE } from '#lib/og-kit.js';
 
 	let { data } = $props();
 	const p = $derived(data.profile);
@@ -68,6 +69,20 @@
 	const badgeLabel = $derived(top ? `#${top.r} in ${top.pl.name}` : 'ranked');
 	const badgeUrl = $derived(`https://img.shields.io/badge/committed-${encodeURIComponent(badgeLabel.replace(/-/g, '--'))}-10b981?style=flat-square`);
 	const badgeMd = $derived(`[![${badgeLabel} on committed](${badgeUrl})](${abs(profilePath(u.login))})`);
+	const cardPath = $derived(`${profilePath(u.login)}/card.png`);
+	const pageUrl = $derived(abs(profilePath(u.login)));
+	const shareText = $derived(top ? `#${top.r} in ${top.pl.name} ${PHRASE[top.k as keyof typeof PHRASE]} on GitHub this year.` : `${display}'s GitHub year, ranked.`);
+	const shares = $derived([
+		{ label: 'Post on X', href: `https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(pageUrl)}` },
+		{ label: 'LinkedIn', href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(pageUrl)}` },
+		{ label: 'Bluesky', href: `https://bsky.app/intent/compose?text=${encodeURIComponent(`${shareText} ${pageUrl}`)}` }
+	]);
+	let linkCopied = $state(false);
+	async function copyLink() {
+		await navigator.clipboard.writeText(pageUrl);
+		linkCopied = true;
+		setTimeout(() => (linkCopied = false), 1600);
+	}
 	let copied = $state(false);
 	async function copy() {
 		await navigator.clipboard.writeText(badgeMd);
@@ -76,7 +91,7 @@
 	}
 </script>
 
-<Seo {title} {description} path={profilePath(u.login)} image={p.placements[0] ? `/og/${p.placements[0].slug}.png` : '/og/home.png'} type="profile" noindex={p.preview} {jsonld} />
+<Seo {title} {description} path={profilePath(u.login)} image={cardPath} type="profile" noindex={p.preview} {jsonld} />
 
 <section class="hero">
 	<div class="field"><HeatField intensity={0.75} /></div>
@@ -159,13 +174,26 @@
 	</section>
 </div>
 
-<section class="wrap panel badge">
-	<div>
-		<h2>Put it in your README</h2>
-		<p>A badge that links back to this page. Copy it again after a refresh to update your rank.</p>
+<section class="wrap panel share">
+	<a class="card" href={cardPath} download="{u.login}-committed.png" aria-label="Download the share card">
+		<img src={cardPath} alt="{display}'s committed card: {shareText}" width="1200" height="630" loading="lazy" />
+	</a>
+	<div class="side">
+		<h2>Share it</h2>
+		<p>Links to this page show this card. It updates with every refresh of the rankings.</p>
+		<div class="btns">
+			{#each shares as s}<a class="btn" href={s.href} target="_blank" rel="noopener">{s.label}</a>{/each}
+			<button class="btn" onclick={copyLink}>{linkCopied ? 'Copied ✓' : 'Copy link'}</button>
+			<a class="btn" href={cardPath} download="{u.login}-committed.png">Download</a>
+		</div>
+		<div class="readme">
+			<h2>Put it in your README</h2>
+			<div class="row">
+				<img src={badgeUrl} alt="{badgeLabel} on committed" height="20" />
+				<button class="btn dark" onclick={copy}>{copied ? 'Copied ✓' : 'Copy Markdown'}</button>
+			</div>
+		</div>
 	</div>
-	<img src={badgeUrl} alt="{badgeLabel} on committed" height="20" />
-	<button onclick={copy}>{copied ? 'Copied ✓' : 'Copy Markdown'}</button>
 </section>
 
 <p class="wrap stamp">Updated <time datetime={p.generated}>{updated}</time> · rolling 12 months · public GitHub data</p>
@@ -428,33 +456,82 @@
 		color: var(--gold);
 		font-weight: 700;
 	}
-	.badge {
-		display: flex;
+	.share {
+		display: grid;
+		grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr);
+		gap: 32px;
 		align-items: center;
-		gap: 24px;
-		flex-wrap: wrap;
 	}
-	.badge > div {
-		flex: 1;
-		min-width: 240px;
+	@media (max-width: 820px) {
+		.share {
+			grid-template-columns: 1fr;
+		}
 	}
-	.badge p {
-		margin: 6px 0 0;
+	.card {
+		display: block;
+		border-radius: 14px;
+		overflow: hidden;
+		border: 1px solid var(--line);
+		box-shadow: 0 1px 2px rgba(15, 20, 30, 0.04), 0 12px 32px -12px rgba(15, 20, 30, 0.18);
+		transition: transform 400ms var(--spring), box-shadow 400ms;
+	}
+	.card:hover {
+		transform: translateY(-3px) rotate(-0.4deg);
+		box-shadow: 0 1px 2px rgba(15, 20, 30, 0.04), 0 22px 44px -16px rgba(15, 20, 30, 0.26);
+	}
+	.card img {
+		display: block;
+		width: 100%;
+		height: auto;
+		aspect-ratio: 1200 / 630;
+		background: var(--panel);
+	}
+	.side p {
+		margin: 6px 0 16px;
 		color: var(--dim);
 		font-size: 13px;
 	}
-	.badge button {
+	.btns {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.btn {
+		display: inline-flex;
+		align-items: center;
 		height: 36px;
-		padding: 0 16px;
+		padding: 0 14px;
 		border-radius: 10px;
-		background: var(--text);
-		color: var(--bg);
+		border: 1px solid var(--line);
+		background: var(--surface);
+		color: var(--text);
 		font-size: 13px;
 		font-weight: 550;
-		transition: transform 200ms var(--spring);
+		text-decoration: none;
+		transition: transform 200ms var(--spring), border-color 200ms;
 	}
-	.badge button:active {
+	.btn:hover {
+		border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+	}
+	.btn:active {
 		transform: scale(0.96);
+	}
+	.btn.dark {
+		background: var(--text);
+		color: var(--bg);
+		border-color: var(--text);
+	}
+	.readme {
+		margin-top: 24px;
+		padding-top: 20px;
+		border-top: 1px solid var(--line);
+	}
+	.readme .row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		margin-top: 12px;
 	}
 	.stamp {
 		text-align: center;

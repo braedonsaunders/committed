@@ -13,64 +13,10 @@ mkdirSync(ogDir, { recursive: true });
 const font = (w) => readFileSync(join(root, 'node_modules/@fontsource/geist/files', `geist-latin-${w}-normal.woff`));
 const fonts = [400, 600, 700].map((w) => ({ name: 'Geist', data: font(w), weight: w, style: 'normal' }));
 
-const INK = '#0d0f14', MUTED = '#5b606d', DIM = '#959aa6', ACCENT = '#10b981', BG = '#fafaf8';
-const h = (type, style, ...children) => ({ type, props: { style: { display: 'flex', ...style }, children: children.flat().filter((c) => c !== null && c !== undefined && c !== false) } });
-const fmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e5 ? Math.round(n / 1e3) + 'k' : Math.round(n).toLocaleString('en-US'));
-
-function rng(seed) {
-	let a = seed;
-	return () => {
-		a = (a + 0x6d2b79f5) | 0;
-		let t = Math.imul(a ^ (a >>> 15), 1 | a);
-		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-	};
-}
-const seedOf = (s) => [...s].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
-
-// a contribution-graph field that fades out towards the bottom-left, like the site's hero
-function field(seed) {
-	const r = rng(seed);
-	const cells = [];
-	const cols = 30, rows = 15, step = 42;
-	for (let y = 0; y < rows; y++)
-		for (let x = 0; x < cols; x++) {
-			const fade = Math.max(0, (x / cols) * 1.25 - 0.25) * Math.max(0, 1 - (y / rows) * 0.9);
-			const v = (r() * 0.7 + Math.sin(x * 0.35 + y * 0.2) * 0.3) * fade;
-			if (v < 0.12) continue;
-			const lvl = v > 0.7 ? 0.85 : v > 0.5 ? 0.55 : v > 0.32 ? 0.3 : 0.14;
-			cells.push(h('div', { position: 'absolute', left: x * step, top: y * step - 8, width: 32, height: 32, borderRadius: 8, background: ACCENT, opacity: lvl }));
-		}
-	return h('div', { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }, cells);
-}
-
-function brand() {
-	const ops = [0.25, 0.5, 1, 0.5, 1, 0.7, 1, 0.7, 0.35];
-	return h(
-		'div',
-		{ alignItems: 'center', gap: 14 },
-		h('div', { flexWrap: 'wrap', width: 40, gap: 4 }, ops.map((o) => h('div', { width: 10, height: 10, borderRadius: 3, background: ACCENT, opacity: o }))),
-		h('div', { fontSize: 30, fontWeight: 600, color: INK, letterSpacing: -0.6 }, 'committed')
-	);
-}
-
-const initials = (n) => n.split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
-async function avatar(u, size) {
-	if (u.avatar) {
-		try {
-			const res = await fetch(u.avatar + (u.avatar.includes('?') ? '&' : '?') + 's=128', { signal: AbortSignal.timeout(4000) });
-			if (res.ok) {
-				const b64 = Buffer.from(await res.arrayBuffer()).toString('base64');
-				return { type: 'img', props: { src: `data:${res.headers.get('content-type') || 'image/png'};base64,${b64}`, width: size, height: size, style: { borderRadius: size, border: '3px solid white' } } };
-			}
-		} catch {}
-	}
-	const hue = seedOf(u.login) % 360;
-	return h('div', { width: size, height: size, borderRadius: size, alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: size * 0.36, fontWeight: 600, background: `linear-gradient(135deg, hsl(${hue} 60% 50%), hsl(${(hue + 60) % 360} 60% 32%))`, border: '3px solid white' }, initials(u.name ?? u.login));
-}
+import { INK, MUTED, DIM, ACCENT, BG, MEDAL, h, fmt, seedOf, field, brand, avatar, profileCard, loadAdditionalAsset } from '../src/lib/og-kit.js';
 
 async function render(node, file, w = 1200, hgt = 630) {
-	const svg = await satori(node, { width: w, height: hgt, fonts });
+	const svg = await satori(node, { width: w, height: hgt, fonts, loadAdditionalAsset });
 	writeFileSync(file, new Resvg(svg, { fitTo: { mode: 'width', value: w } }).render().asPng());
 }
 
@@ -84,7 +30,7 @@ function balanced(users) {
 async function locationCard(loc) {
 	const top = balanced(loc.users).slice(0, 3);
 	const sum = (k) => loc.users.reduce((a, u) => a + u[k], 0);
-	const medal = ['#d49a0a', '#8c9bb0', '#c2723f'];
+	const medal = MEDAL;
 	const pre = loc.name === 'Worldwide' ? 'Top GitHub developers' : 'Top GitHub developers in';
 	const rows = await Promise.all(
 		top.map(async (u, i) =>
@@ -155,6 +101,17 @@ function icon(size) {
 	const ops = [0.25, 0.5, 1, 0.5, 1, 0.7, 1, 0.7, 0.35];
 	const cell = size * 0.2, gap = size * 0.06;
 	return h('div', { width: '100%', height: '100%', background: 'white', alignItems: 'center', justifyContent: 'center' }, h('div', { flexWrap: 'wrap', width: cell * 3 + gap * 2, gap }, ops.map((o) => h('div', { width: cell, height: cell, borderRadius: cell * 0.28, background: ACCENT, opacity: o }))));
+}
+
+// node scripts/og.mjs --profile <login>  renders one profile card to $TMPDIR for a look
+const pi = process.argv.indexOf('--profile');
+if (pi > 0) {
+	const login = process.argv[pi + 1].toLowerCase();
+	const shard = JSON.parse(readFileSync(join(dataDir, 'u', `${login.slice(0, 2).padEnd(2, '_')}.json`), 'utf8'));
+	const file = join(process.env.TMPDIR ?? '/tmp', `card-${login}.png`);
+	await render(await profileCard(shard[login]), file);
+	console.log(file);
+	process.exit(0);
 }
 
 const index = JSON.parse(readFileSync(join(dataDir, 'locations.json'), 'utf8'));
