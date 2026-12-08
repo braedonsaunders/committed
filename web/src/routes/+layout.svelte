@@ -2,12 +2,18 @@
 	import '../app.css';
 	import Header from '#lib/Header.svelte';
 	import Palette from '#lib/Palette.svelte';
-	import { dev } from '$app/environment';
-	import { injectAnalytics } from '@vercel/analytics/sveltekit';
-	import { injectSpeedInsights } from '@vercel/speed-insights/sveltekit';
+	import { browser, dev } from '$app/environment';
+	import { afterNavigate } from '$app/navigation';
+	import { page } from '$app/state';
+	// the framework-neutral entry points: the /sveltekit ones import $app/stores, which SvelteKit 3 removed
+	import { inject } from '@vercel/analytics';
+	import { injectSpeedInsights } from '@vercel/speed-insights';
 
-	injectAnalytics({ mode: dev ? 'development' : 'production' });
-	injectSpeedInsights();
+	if (browser) {
+		inject({ mode: dev ? 'development' : 'production', framework: 'sveltekit' });
+		const speed = injectSpeedInsights({ framework: 'sveltekit', route: page.route.id ?? null });
+		afterNavigate(() => speed?.setRoute(page.route.id ?? null));
+	}
 
 	let { data, children } = $props();
 	let open = $state(false);

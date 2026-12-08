@@ -281,7 +281,7 @@
 		<div class="tabs" bind:this={tabs} role="tablist">
 			<span class="pill" class:ready={pill.ready} style="transform: translateX({pill.x}px); width:{pill.w}px"></span>
 			{#each PRIMARY as k}
-				<a class="tab" href={locationPath(loc.slug, k)} role="tab" data-active={by === k} aria-selected={by === k} onclick={(e) => choose(k, e)} style="--h:{metric(k).hue}" data-sveltekit-noscroll>
+				<a class="tab" href={locationPath(loc.slug, k)} role="tab" data-active={by === k} aria-selected={by === k} onclick={(e) => choose(k, e)} style="--h:{metric(k).hue}" title={metric(k).hint} data-sveltekit-noscroll>
 					<i></i>{metric(k).label}
 				</a>
 			{/each}
@@ -300,78 +300,74 @@
 				{/if}
 			</div>
 		</div>
-
-		<div class="filters">
-			<label class="search">
-				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-				<input bind:value={q} placeholder="Find someone" spellcheck="false" />
-			</label>
-			<div class="pop lang">
-				<button class="fbtn" class:on={langs.length} onclick={() => (langOpen = !langOpen)} aria-expanded={langOpen}>
-					{#if langs.length}<span class="dots">{#each langs as l}<i style="background:{langColor(l)}"></i>{/each}</span>{langs.length === 1 ? langs[0] : `${langs.length} languages`}{:else}Language{/if}
-					<svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" fill="none" stroke-width="1.4" stroke-linecap="round" /></svg>
-				</button>
-				{#if langOpen}
-					<div class="menu" transition:fly={{ y: -6, duration: 180 }}>
-						{#each topLangs as l}
-							<button class="mi" class:on={langs.includes(l)} onclick={() => toggleLang(l)}><i style="background:{langColor(l)}"></i>{l}<span class="check">✓</span></button>
-						{/each}
-						{#if langs.length}<button class="mi clear" onclick={() => ((langs = []), (langOpen = false))}>Clear</button>{/if}
-					</div>
-				{/if}
-			</div>
-			{#if by === 'score'}
-				<div class="recipe" transition:fade={{ duration: 200 }}>
-					{#each RECIPES as r}
-						<button class="rc" class:on={recipeId === r.id} onclick={() => pickRecipe(r.id)} title={r.blurb}>{r.label}</button>
-					{/each}
-					{#if recipeId === 'custom'}<span class="rc on custom" in:fade>Custom</span>{/if}
-				</div>
-				<div class="pop rpick" transition:fade={{ duration: 200 }}>
-					<button class="fbtn" onclick={() => (recipeOpen = !recipeOpen)} aria-expanded={recipeOpen}>
-						<span class="rl">Recipe</span>{recipeId === 'custom' ? 'Custom' : RECIPES.find((r) => r.id === recipeId)?.label}
-						<svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" fill="none" stroke-width="1.4" stroke-linecap="round" /></svg>
-					</button>
-					{#if recipeOpen}
-						<div class="menu" transition:fly={{ y: -6, duration: 180 }}>
-							{#each RECIPES as r}
-								<button class="mi" class:on={recipeId === r.id} onclick={() => pickRecipe(r.id)}><span class="mt">{r.label}<em>{r.blurb}</em></span><span class="check">✓</span></button>
-							{/each}
-						</div>
-					{/if}
-				</div>
-				<button class="tune" class:on={tuning} onclick={() => (tuning = !tuning)} aria-label="Tune the score" transition:fade={{ duration: 200 }}>
-					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
-					<span class="tl">Tune</span>
-				</button>
-			{/if}
-			<button class="toggle" class:on={hideFarms} onclick={() => (hideFarms = !hideFarms)} title="Hide accounts with 90%+ of their commits in one starless repository">
-				<span class="sw"><span></span></span>
-				<span class="long">Hide single-repo farms</span><span class="short">Hide farms</span> <span class="count num">{farms}</span>
-			</button>
-		</div>
-
-		{#if by === 'score'}
-			{#if tuning}
-				<div class="sliders" transition:slide={{ duration: 400, easing: quintOut }}>
-					{#each SCORE_INPUTS as k}
-						<label class="slider" style="--h:{metric(k).hue}; --v:{(weights[k] ?? 0) / 60}">
-							<span class="sk">{metric(k).label}</span>
-							<input type="range" min="0" max="60" step="1" value={weights[k] ?? 0} oninput={(e) => setWeight(k, +e.currentTarget.value)} />
-							<span class="sv num">{weights[k] ?? 0}</span>
-						</label>
-					{/each}
-				</div>
-			{/if}
-		{/if}
 	</div>
 </div>
 
 <section class="wrap board">
-	<div class="head">
-		<span class="hint">{m.hint}</span>
-		<span class="num">{ranked.length} ranked{#if langs.length}{` · ${langs.join(', ')}`}{/if}</span>
+	<div class="filters">
+		<label class="search">
+			<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+			<input bind:value={q} placeholder="Find someone" spellcheck="false" />
+		</label>
+		<div class="pop lang">
+			<button class="fbtn" class:on={langs.length} onclick={() => (langOpen = !langOpen)} aria-expanded={langOpen}>
+				{#if langs.length}<span class="dots">{#each langs as l}<i style="background:{langColor(l)}"></i>{/each}</span>{langs.length === 1 ? langs[0] : `${langs.length} languages`}{:else}Language{/if}
+				<svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" fill="none" stroke-width="1.4" stroke-linecap="round" /></svg>
+			</button>
+			{#if langOpen}
+				<div class="menu" transition:fly={{ y: -6, duration: 180 }}>
+					{#each topLangs as l}
+						<button class="mi" class:on={langs.includes(l)} onclick={() => toggleLang(l)}><i style="background:{langColor(l)}"></i>{l}<span class="check">✓</span></button>
+					{/each}
+					{#if langs.length}<button class="mi clear" onclick={() => ((langs = []), (langOpen = false))}>Clear</button>{/if}
+				</div>
+			{/if}
+		</div>
+		{#if by === 'score'}
+			<div class="recipe" transition:fade={{ duration: 200 }}>
+				{#each RECIPES as r}
+					<button class="rc" class:on={recipeId === r.id} onclick={() => pickRecipe(r.id)} title={r.blurb}>{r.label}</button>
+				{/each}
+				{#if recipeId === 'custom'}<span class="rc on custom" in:fade>Custom</span>{/if}
+			</div>
+			<div class="pop rpick" transition:fade={{ duration: 200 }}>
+				<button class="fbtn" onclick={() => (recipeOpen = !recipeOpen)} aria-expanded={recipeOpen}>
+					<span class="rl">Recipe</span>{recipeId === 'custom' ? 'Custom' : RECIPES.find((r) => r.id === recipeId)?.label}
+					<svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" fill="none" stroke-width="1.4" stroke-linecap="round" /></svg>
+				</button>
+				{#if recipeOpen}
+					<div class="menu" transition:fly={{ y: -6, duration: 180 }}>
+						{#each RECIPES as r}
+							<button class="mi" class:on={recipeId === r.id} onclick={() => pickRecipe(r.id)}><span class="mt">{r.label}<em>{r.blurb}</em></span><span class="check">✓</span></button>
+						{/each}
+					</div>
+				{/if}
+			</div>
+			<button class="tune" class:on={tuning} onclick={() => (tuning = !tuning)} aria-label="Tune the score" transition:fade={{ duration: 200 }}>
+				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
+				<span class="tl">Tune</span>
+			</button>
+		{/if}
+		<span class="ranked num">{ranked.length} ranked</span>
+	<button class="toggle" class:on={hideFarms} onclick={() => (hideFarms = !hideFarms)} title="Hide accounts with 90%+ of their commits in one starless repository">
+			<span class="sw"><span></span></span>
+			<span class="long">Hide single-repo farms</span><span class="short">Hide farms</span> <span class="count num">{farms}</span>
+		</button>
 	</div>
+
+	{#if by === 'score'}
+		{#if tuning}
+			<div class="sliders" transition:slide={{ duration: 400, easing: quintOut }}>
+				{#each SCORE_INPUTS as k}
+					<label class="slider" style="--h:{metric(k).hue}; --v:{(weights[k] ?? 0) / 60}">
+						<span class="sk">{metric(k).label}</span>
+						<input type="range" min="0" max="60" step="1" value={weights[k] ?? 0} oninput={(e) => setWeight(k, +e.currentTarget.value)} />
+						<span class="sv num">{weights[k] ?? 0}</span>
+					</label>
+				{/each}
+			</div>
+		{/if}
+	{/if}
 	<div class="list" role="list">
 		{#each visible as u, i (u.login)}
 			<div id="u-{u.login}" animate:flip={{ duration: 650, easing: quintOut }}>
@@ -715,7 +711,14 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		margin-top: 10px;
+		padding: 0 0 12px;
+	}
+	.ranked {
+		margin-left: auto;
+		padding-right: 6px;
+		color: var(--dim);
+		font-size: 12.5px;
+		white-space: nowrap;
 	}
 	.pop {
 		position: relative;
@@ -876,7 +879,6 @@
 		color: var(--text);
 	}
 	.toggle {
-		margin-left: auto;
 		flex: none;
 		white-space: nowrap;
 		display: inline-flex;
@@ -973,6 +975,7 @@
 		background: var(--panel);
 	}
 	.sliders {
+		padding-bottom: 14px;
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
 		gap: 12px 32px;
@@ -1227,6 +1230,9 @@
 		}
 		.toggle {
 			order: 1;
+		}
+		.ranked {
+			display: none;
 		}
 		.pop.lang,
 		.pop.rpick,
