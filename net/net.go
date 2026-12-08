@@ -5,6 +5,7 @@ import "fmt"
 import "io/ioutil"
 import "log"
 import "strconv"
+import "sync"
 import "time"
 
 type Requester func(req *http.Request) ([]byte, error)
@@ -30,13 +31,29 @@ func TokenAuth(token string) Wrapper {
 }
 
 var (
-	resumeAt time.Time    // when GitHub's rate limit allows the next request
-	sleep    = time.Sleep // replaced in tests
+	resumeAt   time.Time    // when GitHub's rate limit allows the next request
+	resumeLock sync.Mutex   // guards resumeAt for concurrent requesters
+	sleep      = time.Sleep // replaced in tests
 )
+
+func waitTime() time.Duration {
+	resumeLock.Lock()
+	defer resumeLock.Unlock()
+	return time.Until(resumeAt)
+}
+
+// pauseUntil makes every requester wait until t, unless one already waits longer.
+func pauseUntil(t time.Time) {
+	resumeLock.Lock()
+	defer resumeLock.Unlock()
+	if t.After(resumeAt) {
+		resumeAt = t
+	}
+}
 
 func MakeRequester(client *http.Client) Requester {
 	return func(req *http.Request) ([]byte, error) {
-		if wait := time.Until(resumeAt); wait > 0 {
+		if wait := waitTime(); wait > 0 {
 			log.Printf("Rate limit reached, waiting %v", wait.Round(time.Second))
 			sleep(wait)
 		}
@@ -50,16 +67,16 @@ func MakeRequester(client *http.Client) Requester {
 		// wait for Retry-After seconds, for the reset once no points are left, or else a minute after a 403/429:
 		// https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#handle-rate-limit-errors-appropriately
 		if seconds, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil {
-			resumeAt = time.Now().Add(time.Duration(seconds) * time.Second)
+			pauseUntil(time.Now().Add(time.Duration(seconds) * time.Second))
 		} else if resp.Header.Get("X-RateLimit-Remaining") == "0" {
 			// GraphQL refuses with a 200 until the reset:
 			// https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api#exceeding-the-rate-limit
 			reset, _ := strconv.Atoi(resp.Header.Get("X-RateLimit-Reset"))
-			resumeAt = time.Unix(int64(reset), 0)
+			pauseUntil(time.Unix(int64(reset), 0))
 		} else if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
 			// a secondary rate limit without Retry-After:
 			// https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api#secondary-rate-limits
-			resumeAt = time.Now().Add(time.Minute)
+			pauseUntil(time.Now().Add(time.Minute))
 		}
 		if resp.StatusCode >= 500 { // a timeout is a 502 with an HTML page, so don't hand that on as the body
 			return []byte{}, fmt.Errorf("%s from %s", resp.Status, req.URL)

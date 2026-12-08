@@ -31,6 +31,28 @@ func GithubTop(options Options) (github.GithubSearchResults, error) {
 	return users, nil
 }
 
+// Query is the user search for the locations.
+func Query(options Options) string {
+	query := "type:user"
+	for _, location := range options.Locations {
+		query = fmt.Sprintf("%s location:%s", query, location)
+	}
+	for _, location := range options.ExcludeLocations {
+		query = fmt.Sprintf("%s -location:%s", query, location)
+	}
+	return query
+}
+
+// CollectProfiles loads every metric of the ConsiderNum most-followed users
+// of the locations, with no caps.
+func CollectProfiles(options Options, workers int) (github.Collection, error) {
+	if options.Token == "" {
+		return github.Collection{}, errors.New("Missing GITHUB token")
+	}
+	client := github.NewGithubClient(net.TokenAuth(options.Token))
+	return client.CollectProfiles(Query(options), options.ConsiderNum, workers)
+}
+
 type Options struct {
 	Token            string
 	Locations        []string
