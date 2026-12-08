@@ -6,10 +6,9 @@ package main
 // cohort covers the same window, so assemble.mjs and the site are unchanged.
 //
 // Work, most urgent first:
-//   0  a user with no servable window: fetch the three rebase collections
-//   1  a user who covers last month but not this one (just after the 1st): month to date
+//   0  a user with no servable window: rebase (the closed span and month to date)
+//   1  a user who covers last month but not this one (a new month began): rebase
 //   2  month to date older than a day (active in the last 30 days) or a week (dormant)
-//   3  this month's sweep: the rebase that sets up next month's window
 
 import (
 	"bufio"
@@ -38,7 +37,7 @@ const (
 	dormantEvery   = 7 * 24 * time.Hour
 	deadAfter      = 6 // failures before a user is left out of a place as skipped
 	writeEvery     = 10 * time.Minute
-	rebaseCapacity = 6.0  // batch weight per rebase request; a light user weighs 1
+	rebaseCapacity = 2.5  // batch weight per rebase request; a light user weighs 1
 	mtdCapacity    = 12.0 // batch weight per month-to-date request
 )
 
@@ -359,29 +358,25 @@ func (d *daemon) classify(e *entry, now time.Time) (task, bool) {
 	x := github.MonthOf(now)
 	r := &github.Record{Buckets: e.light}
 	covX, covPrev := r.Cover(x) != nil, r.Cover(x-1) != nil
-	swept := r.Has(github.Spec{From: x - github.WindowMonths + 2, To: x - 1})
 	switch {
 	case !covX && !covPrev:
 		return task{e, 0, float64(e.rank), true}, true
-	case !covX:
-		return task{e, 1, float64(e.rank), false}, true
+	case !covX: // a new month: rebase onto its window; the place serves last month's until then
+		return task{e, 1, float64(e.rank), true}, true
 	}
 	every := dormantEvery
 	if now.Sub(e.active) < activeWithin {
 		every = activeEvery
 	}
 	if age := now.Sub(r.Upto(github.Spec{From: x, To: x})); age > every {
-		return task{e, 2, -age.Hours(), !swept}, true
-	}
-	if !swept {
-		return task{e, 3, float64(e.rank), true}, true
+		return task{e, 2, -age.Hours(), false}, true
 	}
 	return task{}, false
 }
 
 func weight(t task) float64 {
 	if t.rebase {
-		return 1 + float64(t.e.commits)/1500
+		return 1 + float64(t.e.commits)/1000
 	}
 	return 1 + float64(t.e.commits)/12/300
 }
@@ -646,7 +641,7 @@ func (d *daemon) statusLoop() {
 		time.Sleep(time.Minute)
 		d.mu.Lock()
 		now := time.Now()
-		classes := [4]int{}
+		classes := [3]int{}
 		for _, e := range d.users {
 			if t, ok := d.classify(e, now); ok {
 				classes[t.class]++
@@ -659,9 +654,9 @@ func (d *daemon) statusLoop() {
 			}
 		}
 		d.mu.Unlock()
-		budget, used, inflight, limited, failedReq := d.gov.Status()
+		limit, used, inflight, limited, failedReq := d.gov.Status()
 		mins := time.Since(d.started).Minutes()
-		log.Printf("status: places %d/%d | todo new %d, month %d, stale %d, sweep %d | fetched %d (%.0f/min) failed %d | budget %.0fs used %.0fs inflight %d | limited %d errors %d",
-			written, len(d.places), classes[0], classes[1], classes[2], classes[3], d.fetched.Load(), float64(d.fetched.Load())/mins, d.failed.Load(), budget, used, inflight, limited, failedReq)
+		log.Printf("status: places %d/%d | todo new %d, new month %d, stale %d | fetched %d (%.0f/min) failed %d | concurrency %.1f inflight %d, %.0fs of responses | limited %d errors %d",
+			written, len(d.places), classes[0], classes[1], classes[2], d.fetched.Load(), float64(d.fetched.Load())/mins, d.failed.Load(), limit, inflight, used, limited, failedReq)
 	}
 }

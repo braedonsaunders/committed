@@ -1,6 +1,7 @@
 package github
 
 import (
+	"math"
 	"testing"
 	"time"
 )
@@ -26,23 +27,20 @@ func bucket(from, to Month, days int, commits int, repo string) Bucket {
 func TestCoverTilesTheWindow(t *testing.T) {
 	x := MonthOf(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
 	specs := RebaseSpecs(x)
-	if specs[0] != (Spec{x - 11, x - 11}) || specs[1] != (Spec{x - 10, x - 1}) || specs[2] != (Spec{x, x}) {
+	if len(specs) != 2 || specs[0] != (Spec{x - 11, x - 1}) || specs[1] != (Spec{x, x}) {
 		t.Fatalf("rebase specs %v", specs)
 	}
-	r := &Record{Buckets: []Bucket{bucket(x-11, x-11, 31, 1, "a/a"), bucket(x-10, x-1, 300, 10, "a/a"), bucket(x, x, 8, 100, "a/b")}}
-	if c := r.Cover(x); len(c) != 3 {
+	r := &Record{Buckets: []Bucket{bucket(x-11, x-1, 334, 10, "a/a"), bucket(x, x, 8, 100, "a/b")}}
+	if c := r.Cover(x); len(c) != 2 {
 		t.Fatalf("this month: %d buckets", len(c))
 	}
 	if r.Cover(x+1) != nil {
-		t.Fatal("next month needs month x+1")
+		t.Fatal("next month needs a rebase")
 	}
-	r.Buckets = append(r.Buckets, bucket(x+1, x+1, 3, 5, "a/c"))
-	if c := r.Cover(x + 1); len(c) != 3 || c[0].From != x-10 {
-		t.Fatalf("next month: %+v", c)
-	}
-	// last month's window can't be served from these buckets
-	if r.Cover(x-1) != nil {
-		t.Fatal("x-1 should not be coverable")
+	// the three-piece layout from before still serves
+	r3 := &Record{Buckets: []Bucket{bucket(x-11, x-11, 31, 1, "a/a"), bucket(x-10, x-1, 300, 10, "a/a"), bucket(x, x, 8, 100, "a/b"), bucket(x+1, x+1, 3, 5, "a/c")}}
+	if c := r3.Cover(x + 1); len(c) != 3 || c[0].From != x-10 {
+		t.Fatalf("next month from three pieces: %+v", c)
 	}
 }
 
@@ -86,11 +84,19 @@ func TestApplyPrunesOldBuckets(t *testing.T) {
 	}
 }
 
-func TestGovernorBudget(t *testing.T) {
-	g := NewGovernor(10, 2)
-	done := g.Acquire()
-	done(true, false)
-	if b, _, _, l, _ := g.Status(); b != 8 || l != 1 { // 10*0.7=7, floored at 8
-		t.Fatalf("budget %v limited %d", b, l)
+func TestGovernorAIMD(t *testing.T) {
+	g := NewGovernor(4, 16)
+	g.Acquire()(false, false) // success: +1/limit
+	if l, _, _, _, _ := g.Status(); l != 4.25 {
+		t.Fatalf("after success %v", l)
+	}
+	g.Acquire()(false, true) // a timeout doesn't cut
+	if l, _, _, _, f := g.Status(); l != 4.25 || f != 1 {
+		t.Fatalf("after timeout %v failed %d", l, f)
+	}
+	g.Acquire()(true, false)
+	g.Acquire()(true, false) // same burst: one cut
+	if l, _, _, n, _ := g.Status(); math.Abs(l-4.25*0.5) > 1e-9 || n != 2 {
+		t.Fatalf("after throttle %v limited %d", l, n)
 	}
 }

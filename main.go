@@ -41,8 +41,8 @@ func main() {
 	storeDir := flag.String("store", "data/store", "Daemon: where users and cohorts are stored")
 	rawDir := flag.String("raw", "data/raw", "Daemon: where place files for the site are written")
 	only := flag.String("places", "", "Daemon: comma-separated presets (default: all)")
-	budget := flag.Float64("budget", 60, "Daemon: starting seconds of GitHub response time per minute")
-	inflight := flag.Int("inflight", 16, "Daemon: most requests in flight")
+	budget := flag.Float64("concurrency", 4, "Daemon: starting requests in flight (it adapts)")
+	inflight := flag.Int("inflight", 20, "Daemon: most requests in flight")
 	once := flag.Bool("once", false, "Daemon: exit once every place is written")
 	publish := flag.Duration("publish", 0, "Daemon: run web/scripts/deploy.sh this often when places changed (0 = never)")
 

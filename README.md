@@ -38,8 +38,8 @@ scripts/deploy.sh                  # publish
 
 GitHub's real limit isn't rate-limit points (a place costs about 260 of 5,000 an hour). It's a [secondary limit](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api#secondary-rate-limits) of roughly 60 seconds of server time per minute, which GitHub says to estimate by response time. Parallel lanes only trip it. So the daemon is built around spending that time well:
 
-- **Month buckets.** The window is the current calendar month and the 11 before it. Each user is stored once in `data/store/` as three collections: the oldest month, a 10-month span and this month so far. Closed months never change, so after one full fetch a user only needs small month-to-date refreshes; once a month a sweep fetches the next span. Checked against GitHub: the buckets add up exactly to a single whole-window query.
-- **One paced stream.** `github/governor.go` keeps the last minute's summed response time under a budget that shrinks when GitHub pushes back and grows while it doesn't.
+- **Month buckets.** The window is the current calendar month and the 11 before it. Each user is stored once in `data/store/` as two collections: the 11 closed months as one span, and this month so far. Closed months never change, so after one full fetch a user only needs small month-to-date refreshes. When a month begins each user is rebased once, and a place keeps serving the previous (now complete) window until its whole cohort is. Checked against GitHub: the buckets add up exactly to a single whole-window query.
+- **One paced stream.** `github/governor.go` holds a concurrency limit the way TCP does: it grows while requests succeed and halves when GitHub throttles. Timeouts mean a request was too heavy, so they shrink batches instead of concurrency.
 - **Refresh by activity.** Users active in the last 30 days refresh daily, others weekly. Cohorts (who lives where) are re-searched weekly.
 - **Cost-aware batches.** Heavy committers are queried alone, light ones together, so requests don't hit GitHub's 10-second timeout and get retried.
 

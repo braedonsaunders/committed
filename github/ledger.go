@@ -4,11 +4,11 @@ package github
 // refresh only asks GitHub for what can still change.
 //
 // The window is the current calendar month and the 11 before it. In month X a
-// user is fetched once as three collections: month X-11, a span of X-10..X-1
-// and month X so far. That covers this month's window, and next month's window
-// is the same span plus month X and month X+1. Closed months never change, so
-// after that one request a user costs only small month-to-date refreshes until
-// the next month's sweep.
+// user is fetched once as two collections: the closed span X-11..X-1 and month X
+// so far. Closed months never change, so after that a user costs only small
+// month-to-date refreshes. When month X+1 starts, each user is rebased once;
+// until a place's whole cohort is, the place keeps serving month X's window,
+// which by then is complete.
 
 import (
 	"encoding/json"
@@ -53,9 +53,10 @@ func (s Spec) bounds(now time.Time) (time.Time, time.Time) {
 	return from, to
 }
 
-// RebaseSpecs are the three collections that cover month x's window and set up the next one.
+// RebaseSpecs are the two collections that cover month x's window: the 11 closed
+// months as one span, and month x so far.
 func RebaseSpecs(x Month) []Spec {
-	return []Spec{{x - WindowMonths + 1, x - WindowMonths + 1}, {x - WindowMonths + 2, x - 1}, {x, x}}
+	return []Spec{{x - WindowMonths + 1, x - 1}, {x, x}}
 }
 
 // Bucket is one contributionsCollection: totals, daily counts and commits per public repo.

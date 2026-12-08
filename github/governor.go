@@ -1,10 +1,12 @@
 package github
 
-// The governor paces requests by GitHub's real limit. GitHub documents about 60
-// seconds of GraphQL server time per minute, estimated by response time, but in
-// practice tolerates more, so the governor keeps the summed response time of the
-// last minute under a budget that it discovers: it grows while GitHub answers
-// and shrinks by 30% each time GitHub pushes back with a secondary rate limit.
+// The governor paces requests the way TCP paces packets. What GitHub reacts to
+// is how much we ask of it at once: past some concurrency its responses slow,
+// and then it throttles. So the governor holds a concurrency limit that grows by
+// about one per round of successful requests and halves when GitHub throttles.
+// One cut per burst: requests already in flight when it pushed back don't cut
+// again. Timeouts don't cut: they come from heavy requests, which the daemon
+// avoids by batching on expected cost.
 
 import (
 	"sync"
@@ -20,23 +22,66 @@ type sample struct {
 
 type Governor struct {
 	mu          sync.Mutex
-	budget      float64 // seconds of response time allowed per rolling minute
-	floor, cap  float64
+	limit       float64 // requests allowed in flight
 	maxInflight int
 	inflight    int
-	samples     []sample
-	limited     int // secondary rate limits seen
+	samples     []sample // the last minute's response times, for status
+	limited     int      // secondary rate limits seen
+	failed      int      // timeouts and server errors seen
 	cutAt       time.Time
-	failed      int // timeouts and server errors seen
 }
 
-func NewGovernor(budget float64, maxInflight int) *Governor {
-	return &Governor{budget: budget, floor: 8, cap: 900, maxInflight: maxInflight}
+func NewGovernor(start float64, maxInflight int) *Governor {
+	return &Governor{limit: max(1, start), maxInflight: maxInflight}
 }
 
-func (g *Governor) prune(now time.Time) float64 {
-	cut := now.Add(-time.Minute)
-	kept, used := g.samples[:0], 0.0
+// Acquire waits for a free slot; call the returned func with how the request went.
+func (g *Governor) Acquire() func(limited, failed bool) {
+	if g == nil {
+		return func(bool, bool) {}
+	}
+	for {
+		net.Wait() // GitHub asked everyone to pause
+		g.mu.Lock()
+		if g.inflight < int(g.limit) && g.inflight < g.maxInflight {
+			g.inflight++
+			g.mu.Unlock()
+			start := time.Now()
+			return func(limited, failed bool) { g.done(start, limited, failed) }
+		}
+		g.mu.Unlock()
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+func (g *Governor) done(start time.Time, limited, failed bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.inflight--
+	g.samples = append(g.samples, sample{time.Now(), time.Since(start).Seconds()})
+	cut := func(f float64) {
+		if time.Since(g.cutAt) > 20*time.Second {
+			g.limit = max(1, g.limit*f)
+			g.cutAt = time.Now()
+		}
+	}
+	switch {
+	case limited:
+		g.limited++
+		cut(0.5)
+	case failed: // a timeout means that request was too heavy, not that GitHub is overloaded
+		g.failed++
+	default:
+		g.limit = min(float64(g.maxInflight), g.limit+1/g.limit)
+	}
+}
+
+// Status is the concurrency limit, the last minute's summed response time, requests in flight and pushback so far.
+func (g *Governor) Status() (limit, used float64, inflight, limited, failed int) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	cut := time.Now().Add(-time.Minute)
+	kept := g.samples[:0]
 	for _, s := range g.samples {
 		if s.end.After(cut) {
 			kept = append(kept, s)
@@ -44,61 +89,5 @@ func (g *Governor) prune(now time.Time) float64 {
 		}
 	}
 	g.samples = kept
-	return used
-}
-
-// avg is the typical response time, used to reserve room for requests in flight.
-func (g *Governor) avg() float64 {
-	if len(g.samples) == 0 {
-		return 2
-	}
-	t := 0.0
-	for _, s := range g.samples {
-		t += s.dur
-	}
-	return t / float64(len(g.samples))
-}
-
-// Acquire waits for room in the budget; call the returned func with how the request went.
-func (g *Governor) Acquire() func(limited, failed bool) {
-	if g == nil {
-		return func(bool, bool) {}
-	}
-	for {
-		net.Wait() // GitHub asked everyone to pause: that time isn't server time
-		g.mu.Lock()
-		used := g.prune(time.Now()) + float64(g.inflight)*g.avg()
-		if g.inflight < g.maxInflight && used+g.avg() <= g.budget {
-			g.inflight++
-			g.mu.Unlock()
-			start := time.Now()
-			return func(limited, failed bool) {
-				g.mu.Lock()
-				defer g.mu.Unlock()
-				g.inflight--
-				g.samples = append(g.samples, sample{time.Now(), time.Since(start).Seconds()})
-				switch {
-				case limited:
-					g.limited++
-					if time.Since(g.cutAt) > 30*time.Second { // one cut per pushback, however many were in flight
-						g.budget = max(g.floor, g.budget*0.7)
-						g.cutAt = time.Now()
-					}
-				case failed:
-					g.failed++
-				default:
-					g.budget = min(g.cap, g.budget+0.5)
-				}
-			}
-		}
-		g.mu.Unlock()
-		time.Sleep(150 * time.Millisecond)
-	}
-}
-
-// Status is the current budget, what the last minute used, requests in flight and pushback so far.
-func (g *Governor) Status() (budget, used float64, inflight, limited, failed int) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	return g.budget, g.prune(time.Now()), g.inflight, g.limited, g.failed
+	return g.limit, used, g.inflight, g.limited, g.failed
 }
