@@ -145,7 +145,7 @@ func rateLimited(err error, response gqlResponse) bool {
 // as attempts.
 func (c *collector) query(selection, fragments string, attempts int) (gqlResponse, error) {
 	var lastErr error
-	for failures, limited := 0, 0; failures < attempts && limited < 30; {
+	for failures, limited := 0, 0; failures < attempts && limited < 200; {
 		response, err := c.graphql(selection, fragments)
 		if rateLimited(err, response) {
 			limited++

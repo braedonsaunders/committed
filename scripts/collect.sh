@@ -24,18 +24,30 @@ else
   done <<< "$all"
 fi
 
-for preset in "${presets[@]}"; do
-  file="$OUT/${preset// /_}.json"
-  if [ -f "$file" ] && [ -z "$(find "$file" -mmin +$((MAX_AGE_HOURS * 60)))" ]; then
-    echo "skip $preset (fresh)"; continue
-  fi
+LIMIT_MIN=${LIMIT_MIN:-120} # a place that takes longer than this is stuck; it goes back in the queue
+collect() { # collect one place; 0 = done or skipped, 1 = failed
+  local preset=$1 file="$OUT/${1// /_}.json"
+  if [ -f "$file" ] && [ -z "$(find "$file" -mmin +$((MAX_AGE_HOURS * 60)))" ]; then return 0; fi
   # lock per place, so several lanes can run this script side by side
-  mkdir "$file.lock" 2>/dev/null || { echo "skip $preset (another lane has it)"; continue; }
+  mkdir "$file.lock" 2>/dev/null || return 0
   echo "=== $preset $(date -u +%H:%M:%S)"
-  if "$BIN" --preset "$preset" --output json --workers "$WORKERS" --file "$file.tmp" 2> >(grep -E "Collected|Skipping|FAIL|rror" >&2); then
-    mv "$file.tmp" "$file"
+  local ok=1
+  if timeout "${LIMIT_MIN}m" "$BIN" --preset "$preset" --output json --workers "$WORKERS" --file "$file.tmp" \
+      2> >(grep --line-buffered -E "Collected|Skipping|FAIL|rror|limit|Quitting|failed" | grep --line-buffered -v "Rate limit reached" >&2); then
+    mv "$file.tmp" "$file"; ok=0
   else
-    echo "FAILED $preset"; rm -f "$file.tmp"
+    echo "FAILED $preset (exit $?), will retry"; rm -f "$file.tmp"
   fi
   rmdir "$file.lock"
+  return $ok
+}
+
+# failed places go round again after a cool-down, up to three passes
+for pass in 1 2 3; do
+  failed=()
+  for preset in "${presets[@]}"; do collect "$preset" || failed+=("$preset"); done
+  [ ${#failed[@]} -eq 0 ] && break
+  echo "--- pass $pass: ${#failed[@]} failed, cooling down"
+  presets=("${failed[@]}")
+  sleep 300
 done

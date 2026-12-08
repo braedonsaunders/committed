@@ -31,9 +31,10 @@ func TokenAuth(token string) Wrapper {
 }
 
 var (
-	resumeAt   time.Time    // when GitHub's rate limit allows the next request
-	resumeLock sync.Mutex   // guards resumeAt for concurrent requesters
-	sleep      = time.Sleep // replaced in tests
+	secondaryHits int          // consecutive secondary rate limits; each one doubles the pause, up to 10 minutes
+	resumeAt      time.Time    // when GitHub's rate limit allows the next request
+	resumeLock    sync.Mutex   // guards resumeAt for concurrent requesters
+	sleep         = time.Sleep // replaced in tests
 )
 
 func waitTime() time.Duration {
@@ -66,6 +67,18 @@ func MakeRequester(client *http.Client) Requester {
 
 		// wait for Retry-After seconds, for the reset once no points are left, or else a minute after a 403/429:
 		// https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#handle-rate-limit-errors-appropriately
+		secondary := resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests
+		if secondary {
+			resumeLock.Lock()
+			secondaryHits++
+			backoff := min(time.Minute<<min(secondaryHits-1, 4), 10*time.Minute)
+			resumeLock.Unlock()
+			pauseUntil(time.Now().Add(backoff))
+		} else if resp.StatusCode < 400 {
+			resumeLock.Lock()
+			secondaryHits = 0
+			resumeLock.Unlock()
+		}
 		if seconds, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil {
 			pauseUntil(time.Now().Add(time.Duration(seconds) * time.Second))
 		} else if resp.Header.Get("X-RateLimit-Remaining") == "0" {
@@ -73,11 +86,9 @@ func MakeRequester(client *http.Client) Requester {
 			// https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api#exceeding-the-rate-limit
 			reset, _ := strconv.Atoi(resp.Header.Get("X-RateLimit-Reset"))
 			pauseUntil(time.Unix(int64(reset), 0))
-		} else if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
-			// a secondary rate limit without Retry-After:
-			// https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api#secondary-rate-limits
-			pauseUntil(time.Now().Add(time.Minute))
 		}
+		// secondary rate limits without Retry-After back off exponentially (above):
+		// https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api#secondary-rate-limits
 		if resp.StatusCode >= 500 { // a timeout is a 502 with an HTML page, so don't hand that on as the body
 			return []byte{}, fmt.Errorf("%s from %s", resp.Status, req.URL)
 		}

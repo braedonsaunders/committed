@@ -10,7 +10,7 @@ import (
 
 // The second of two requests waits for what the first response's headers ask.
 func TestWaitsForRateLimit(t *testing.T) {
-	defer func() { sleep, resumeAt = time.Sleep, time.Time{} }()
+	defer func() { sleep, resumeAt, secondaryHits = time.Sleep, time.Time{}, 0 }()
 	reset := strconv.FormatInt(time.Now().Add(20*time.Minute).Unix(), 10)
 	for _, test := range []struct {
 		status int
@@ -23,7 +23,7 @@ func TestWaitsForRateLimit(t *testing.T) {
 		{403, map[string]string{"X-RateLimit-Remaining": "500"}, time.Minute},
 	} {
 		var waited time.Duration
-		sleep, resumeAt = func(d time.Duration) { waited = d }, time.Time{}
+		sleep, resumeAt, secondaryHits = func(d time.Duration) { waited = d }, time.Time{}, 0
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			for name, value := range test.header {
 				w.Header().Set(name, value)
@@ -38,6 +38,27 @@ func TestWaitsForRateLimit(t *testing.T) {
 		server.Close()
 		if waited.Round(time.Minute) != test.wait {
 			t.Errorf("%v: waited %v, want %v", test.header, waited, test.wait)
+		}
+	}
+}
+
+// Repeated secondary rate limits back off exponentially, up to ten minutes.
+func TestSecondaryLimitBacksOff(t *testing.T) {
+	defer func() { sleep, resumeAt, secondaryHits = time.Sleep, time.Time{}, 0 }()
+	var waits []time.Duration
+	sleep, resumeAt, secondaryHits = func(d time.Duration) { waits = append(waits, d.Round(time.Minute)) }, time.Time{}, 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(403) }))
+	defer server.Close()
+	request := MakeRequester(server.Client())
+	for i := 0; i < 7; i++ {
+		req, _ := http.NewRequest("GET", server.URL, nil)
+		request(req)
+		resumeAt = time.Now().Add(time.Until(resumeAt)) // keep the pause relative to now, as no real time passes
+	}
+	want := []time.Duration{time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 10 * time.Minute, 10 * time.Minute}
+	for i, w := range want {
+		if i >= len(waits) || waits[i] != w {
+			t.Fatalf("waits %v, want %v", waits, want)
 		}
 	}
 }
