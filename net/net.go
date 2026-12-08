@@ -32,6 +32,7 @@ func TokenAuth(token string) Wrapper {
 
 var (
 	secondaryHits int          // consecutive secondary rate limits; each one doubles the pause, up to 10 minutes
+	lastHit       time.Time    // when the last one arrived
 	resumeAt      time.Time    // when GitHub's rate limit allows the next request
 	resumeLock    sync.Mutex   // guards resumeAt for concurrent requesters
 	sleep         = time.Sleep // replaced in tests
@@ -49,6 +50,13 @@ func pauseUntil(t time.Time) {
 	defer resumeLock.Unlock()
 	if t.After(resumeAt) {
 		resumeAt = t
+	}
+}
+
+// Wait sleeps until GitHub's rate limit allows the next request.
+func Wait() {
+	if wait := waitTime(); wait > 0 {
+		sleep(wait)
 	}
 }
 
@@ -70,8 +78,12 @@ func MakeRequester(client *http.Client) Requester {
 		secondary := resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests
 		if secondary {
 			resumeLock.Lock()
-			secondaryHits++
-			backoff := min(time.Minute<<min(secondaryHits-1, 4), 10*time.Minute)
+			// requests already in flight when GitHub pushed back are the same strike, not new ones
+			if time.Since(lastHit) > 30*time.Second {
+				secondaryHits++
+			}
+			lastHit = time.Now()
+			backoff := min(time.Minute<<min(max(secondaryHits, 1)-1, 4), 10*time.Minute)
 			resumeLock.Unlock()
 			pauseUntil(time.Now().Add(backoff))
 		} else if resp.StatusCode < 400 {

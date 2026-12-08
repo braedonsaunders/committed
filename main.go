@@ -37,6 +37,14 @@ func main() {
 	fileName := flag.String("file", "", "Output file (optional, defaults to stdout)")
 	presetName := flag.String("preset", "", "Preset (optional)")
 	listPresets := flag.Bool("list-presets", false, "List all available presets as CSV and exit immediately")
+	daemon := flag.Bool("daemon", false, "Keep every preset fresh from one paced stream, storing users as month buckets")
+	storeDir := flag.String("store", "data/store", "Daemon: where users and cohorts are stored")
+	rawDir := flag.String("raw", "data/raw", "Daemon: where place files for the site are written")
+	only := flag.String("places", "", "Daemon: comma-separated presets (default: all)")
+	budget := flag.Float64("budget", 60, "Daemon: starting seconds of GitHub response time per minute")
+	inflight := flag.Int("inflight", 16, "Daemon: most requests in flight")
+	once := flag.Bool("once", false, "Daemon: exit once every place is written")
+	publish := flag.Duration("publish", 0, "Daemon: run web/scripts/deploy.sh this often when places changed (0 = never)")
 
 	flag.Var(&locations, "location", "Location to query")
 	flag.Parse()
@@ -46,6 +54,14 @@ func main() {
 		for name, _ := range PRESETS {
 			fmt.Printf("%v,\"%v\",%v\n", name, PresetTitle(name), PresetChecksum(name))
 		}
+		return
+	}
+
+	if *daemon {
+		if *token == "" {
+			log.Fatal("Missing GITHUB_TOKEN")
+		}
+		runDaemon(*token, *storeDir, *rawDir, *only, *budget, *inflight, *once, *publish)
 		return
 	}
 

@@ -75,7 +75,7 @@ export const METRICS: Metric[] = [
 	{ key: 'reviews', label: 'Reviews', short: 'Reviews', unit: 'reviews', hint: 'Pull request reviews given to others.', hue: '#d97706' },
 	{ key: 'reach', label: 'Reach', short: 'Reach', unit: 'stars reached', hint: 'Combined stars of the repositories they committed to. Working on what people use.', hue: '#0284c7' },
 	{ key: 'repos', label: 'Repos', short: 'Repos', unit: 'repos', hint: 'Distinct repositories they committed to.', hue: '#db2777' },
-	{ key: 'activeDays', label: 'Active days', short: 'Days', unit: 'active days', hint: 'Days with at least one contribution, out of 365.', hue: '#0d9488' },
+	{ key: 'activeDays', label: 'Active days', short: 'Days', unit: 'active days', hint: 'Days with at least one contribution in the last 12 months.', hue: '#0d9488' },
 	{ key: 'stars', label: 'Stars earned', short: 'Stars', unit: 'stars', hint: 'Stars on repositories they own.', hue: '#ca8a04' },
 	{ key: 'prs', label: 'PRs opened', short: 'PRs', unit: 'PRs', hint: 'Pull requests opened, merged or not.', hue: '#9333ea' },
 	{ key: 'issues', label: 'Issues', short: 'Issues', unit: 'issues', hint: 'Issues opened.', hue: '#ea580c' },

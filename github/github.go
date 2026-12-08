@@ -22,6 +22,9 @@ var optedOut = []string{
 	"9984dd7c5d6b3be97694607b3532b8e0b561c35dafb2fef28e7e815e57a0466a",
 }
 
+// IsOptedOut reports whether the user asked to be left out (optout.txt).
+func IsOptedOut(login string) bool { return isOptedOut(login) }
+
 func isOptedOut(login string) bool {
 	sum := sha256.Sum256([]byte("committers.top-" + strings.ToLower(login)))
 	return slices.Contains(optedOut, hex.EncodeToString(sum[:]))

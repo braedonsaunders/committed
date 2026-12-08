@@ -10,3 +10,6 @@
 /data/raw/
 /collector
 .claude/
+
+# daemon store (users as month buckets)
+/data/store/

@@ -90,6 +90,7 @@ type gqlResponse struct {
 
 type collector struct {
 	client  HTTPGithubClient
+	gov     *Governor // paces requests by GitHub's server time; nil = unpaced
 	queries atomic.Int64
 	cost    atomic.Int64
 }
@@ -102,13 +103,15 @@ func (c *collector) graphql(selection string, fragments string) (gqlResponse, er
 		return gqlResponse{}, err
 	}
 	c.queries.Add(1)
+	done := c.gov.Acquire()
 	body, err := c.client.Request("https://api.github.com/graphql", string(request))
+	var response gqlResponse
+	if err == nil && json.Unmarshal(body, &response) != nil {
+		err = fmt.Errorf("unreadable response: %.200s", body)
+	}
+	done(rateLimited(err, response) || strings.Contains(response.Message, "rate limit"), err != nil)
 	if err != nil {
 		return gqlResponse{}, err
-	}
-	var response gqlResponse
-	if err := json.Unmarshal(body, &response); err != nil {
-		return gqlResponse{}, fmt.Errorf("unreadable response: %.200s", body)
 	}
 	if raw, ok := response.Data["rateLimit"]; ok {
 		var rl struct{ Cost int64 }
@@ -149,7 +152,7 @@ func (c *collector) query(selection, fragments string, attempts int) (gqlRespons
 		response, err := c.graphql(selection, fragments)
 		if rateLimited(err, response) {
 			limited++
-			log.Printf("rate limited (%v), waiting", err)
+			log.Printf("rate limited (%.60v), waiting", err)
 			time.Sleep(5 * time.Second) // the net layer adds the wait GitHub asked for
 			continue
 		}
