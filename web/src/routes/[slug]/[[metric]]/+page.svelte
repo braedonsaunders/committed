@@ -31,6 +31,15 @@
 	let openLogin = $state<string | null>(null);
 	let limit = $state(50);
 	let moreOpen = $state(false);
+	let langOpen = $state(false);
+	let recipeOpen = $state(false);
+	// close any open menu on a click outside it
+	function closePops(e: MouseEvent) {
+		const el = (e.target as HTMLElement).closest('.pop');
+		if (!el?.classList.contains('more')) moreOpen = false;
+		if (!el?.classList.contains('lang')) langOpen = false;
+		if (!el?.classList.contains('rpick')) recipeOpen = false;
+	}
 
 	const m = $derived(metric(by));
 	const pct = $derived(percentiles(loc.users));
@@ -110,6 +119,7 @@
 	function pickRecipe(id: string) {
 		const r = RECIPES.find((x) => x.id === id)!;
 		recipeId = id;
+		recipeOpen = false;
 		weights = { ...r.weights };
 		syncUrl();
 	}
@@ -227,7 +237,7 @@
 	]);
 </script>
 
-<svelte:window onresize={placePill} />
+<svelte:window onresize={placePill} onclick={closePops} />
 <Seo title={seoTitle} description={seoDescription} path={locationPath(loc.slug, data.by)} image="/og/{loc.slug}.png" noindex={!!loc.preview} {jsonld} />
 
 <section class="hero">
@@ -238,7 +248,7 @@
 			<span class="flag">{loc.flag}</span>
 			<nav class="crumbs" aria-label="Breadcrumb"><a href="/">All places</a>{#if parentLoc}<span>/</span><a href={locationPath(parentLoc.slug)}>{parentLoc.name}</a>{/if}<span>/</span><span aria-current="page">{kindLabel}</span></nav>
 			<span class="dot"></span>
-			<span>{full(loc.cohort)} most-followed devs · ≥ {loc.minFollowers} followers</span>
+			<span class="cohort">{full(loc.cohort)} most-followed devs · ≥ {loc.minFollowers} followers</span>
 			{#if loc.preview}<span class="preview"><i></i>Preview · fictional data</span>{/if}
 		</div>
 		<h1><span class="pre">{headlinePre(by, loc.name)}</span><span class="name">{loc.name}</span></h1>
@@ -276,7 +286,7 @@
 				</a>
 			{/each}
 		</div>
-			<div class="more">
+			<div class="more pop">
 				<button role="tab" data-active={MORE.includes(by)} aria-selected={MORE.includes(by)} onclick={() => (moreOpen = !moreOpen)}>
 					{MORE.includes(by) ? m.label : 'More'}
 					<svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" fill="none" stroke-width="1.4" stroke-linecap="round" /></svg>
@@ -296,30 +306,52 @@
 				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
 				<input bind:value={q} placeholder="Find someone" spellcheck="false" />
 			</label>
-			<div class="langs">
-				{#each topLangs as l}
-					<button class="chip" class:on={langs.includes(l)} onclick={() => toggleLang(l)} style="--c:{langColor(l)}"><i></i>{l}</button>
-				{/each}
-				{#if langs.length}<button class="clear" onclick={() => (langs = [])} transition:fade={{ duration: 150 }}>Clear</button>{/if}
+			<div class="pop lang">
+				<button class="fbtn" class:on={langs.length} onclick={() => (langOpen = !langOpen)} aria-expanded={langOpen}>
+					{#if langs.length}<span class="dots">{#each langs as l}<i style="background:{langColor(l)}"></i>{/each}</span>{langs.length === 1 ? langs[0] : `${langs.length} languages`}{:else}Language{/if}
+					<svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" fill="none" stroke-width="1.4" stroke-linecap="round" /></svg>
+				</button>
+				{#if langOpen}
+					<div class="menu" transition:fly={{ y: -6, duration: 180 }}>
+						{#each topLangs as l}
+							<button class="mi" class:on={langs.includes(l)} onclick={() => toggleLang(l)}><i style="background:{langColor(l)}"></i>{l}<span class="check">✓</span></button>
+						{/each}
+						{#if langs.length}<button class="mi clear" onclick={() => ((langs = []), (langOpen = false))}>Clear</button>{/if}
+					</div>
+				{/if}
 			</div>
+			{#if by === 'score'}
+				<div class="recipe" transition:fade={{ duration: 200 }}>
+					{#each RECIPES as r}
+						<button class="rc" class:on={recipeId === r.id} onclick={() => pickRecipe(r.id)} title={r.blurb}>{r.label}</button>
+					{/each}
+					{#if recipeId === 'custom'}<span class="rc on custom" in:fade>Custom</span>{/if}
+				</div>
+				<div class="pop rpick" transition:fade={{ duration: 200 }}>
+					<button class="fbtn" onclick={() => (recipeOpen = !recipeOpen)} aria-expanded={recipeOpen}>
+						<span class="rl">Recipe</span>{recipeId === 'custom' ? 'Custom' : RECIPES.find((r) => r.id === recipeId)?.label}
+						<svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" fill="none" stroke-width="1.4" stroke-linecap="round" /></svg>
+					</button>
+					{#if recipeOpen}
+						<div class="menu" transition:fly={{ y: -6, duration: 180 }}>
+							{#each RECIPES as r}
+								<button class="mi" class:on={recipeId === r.id} onclick={() => pickRecipe(r.id)}><span class="mt">{r.label}<em>{r.blurb}</em></span><span class="check">✓</span></button>
+							{/each}
+						</div>
+					{/if}
+				</div>
+				<button class="tune" class:on={tuning} onclick={() => (tuning = !tuning)} aria-label="Tune the score" transition:fade={{ duration: 200 }}>
+					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
+					<span class="tl">Tune</span>
+				</button>
+			{/if}
 			<button class="toggle" class:on={hideFarms} onclick={() => (hideFarms = !hideFarms)} title="Hide accounts with 90%+ of their commits in one starless repository">
 				<span class="sw"><span></span></span>
-				Hide single-repo farms <span class="count num">{farms}</span>
+				<span class="long">Hide single-repo farms</span><span class="short">Hide farms</span> <span class="count num">{farms}</span>
 			</button>
 		</div>
 
 		{#if by === 'score'}
-			<div class="recipe" transition:slide={{ duration: 350, easing: quintOut }}>
-				<span class="label">Recipe</span>
-				{#each RECIPES as r}
-					<button class="rc" class:on={recipeId === r.id} onclick={() => pickRecipe(r.id)} title={r.blurb}>{r.label}</button>
-				{/each}
-				{#if recipeId === 'custom'}<span class="rc on custom" in:fade>Custom</span>{/if}
-				<button class="tune" class:on={tuning} onclick={() => (tuning = !tuning)}>
-					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
-					Tune
-				</button>
-			</div>
 			{#if tuning}
 				<div class="sliders" transition:slide={{ duration: 400, easing: quintOut }}>
 					{#each SCORE_INPUTS as k}
@@ -337,8 +369,8 @@
 
 <section class="wrap board">
 	<div class="head">
-		<span>{m.hint}</span>
-		<span class="num">{ranked.length} ranked{#if langs.length} · {langs.join(', ')}{/if}</span>
+		<span class="hint">{m.hint}</span>
+		<span class="num">{ranked.length} ranked{#if langs.length}{` · ${langs.join(', ')}`}{/if}</span>
 	</div>
 	<div class="list" role="list">
 		{#each visible as u, i (u.login)}
@@ -557,8 +589,8 @@
 		position: sticky;
 		top: 64px;
 		z-index: 30;
-		margin-top: 24px;
-		padding: 14px 0 12px;
+		margin-top: 16px;
+		padding: 10px 0;
 		background: linear-gradient(180deg, rgba(250, 250, 248, 0.9), rgba(250, 250, 248, 0.78));
 		backdrop-filter: blur(18px) saturate(1.4);
 		border-block: 1px solid var(--line);
@@ -682,11 +714,99 @@
 	.filters {
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		margin-top: 12px;
-		flex-wrap: wrap;
+		gap: 8px;
+		margin-top: 10px;
+	}
+	.pop {
+		position: relative;
+		flex: none;
+	}
+	.fbtn {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		height: 32px;
+		padding: 0 11px;
+		border-radius: 10px;
+		border: 1px solid var(--line);
+		background: var(--panel);
+		font-size: 12.5px;
+		color: var(--muted);
+		white-space: nowrap;
+		transition: color 200ms, border-color 200ms;
+	}
+	.fbtn:hover,
+	.fbtn[aria-expanded='true'],
+	.fbtn.on {
+		color: var(--text);
+		border-color: var(--line-2);
+	}
+	.fbtn .dots {
+		display: inline-flex;
+	}
+	.fbtn .dots i {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		margin-right: -2px;
+		box-shadow: 0 0 0 1.5px var(--bg);
+	}
+	.fbtn .rl {
+		color: var(--dim);
+	}
+	.mi {
+		width: 100%;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 8px 10px;
+		border-radius: 8px;
+		font-size: 13px;
+		color: var(--muted);
+		text-align: left;
+		white-space: nowrap;
+	}
+	.mi:hover {
+		background: var(--panel-2);
+		color: var(--text);
+	}
+	.mi.on {
+		color: var(--text);
+	}
+	.mi .check {
+		margin-left: auto;
+		padding-left: 12px;
+		color: var(--accent);
+		opacity: 0;
+	}
+	.mi.on .check {
+		opacity: 1;
+	}
+	.mi .mt {
+		display: flex;
+		flex-direction: column;
+	}
+	.mi .mt em {
+		font-style: normal;
+		font-size: 11.5px;
+		color: var(--dim);
+	}
+	.mi.clear {
+		justify-content: center;
+		margin-top: 4px;
+		border-top: 1px solid var(--line);
+		border-radius: 0 0 8px 8px;
+		color: var(--dim);
+	}
+	.rpick {
+		display: none;
+	}
+	.toggle .short {
+		display: none;
 	}
 	.search {
+		flex: 0 1 220px;
+		min-width: 0;
 		display: flex;
 		align-items: center;
 		gap: 8px;
@@ -706,7 +826,8 @@
 		background: none;
 		border: 0;
 		outline: 0;
-		width: 140px;
+		width: 100%;
+		min-width: 0;
 		font-size: 13px;
 	}
 	.search input::placeholder {
@@ -755,6 +876,9 @@
 		color: var(--text);
 	}
 	.toggle {
+		margin-left: auto;
+		flex: none;
+		white-space: nowrap;
 		display: inline-flex;
 		align-items: center;
 		gap: 10px;
@@ -798,9 +922,11 @@
 	.recipe {
 		display: flex;
 		align-items: center;
-		gap: 6px;
-		margin-top: 12px;
-		flex-wrap: wrap;
+		gap: 2px;
+		padding: 2px;
+		border-radius: 10px;
+		border: 1px solid var(--line);
+		flex: none;
 	}
 	.recipe .label {
 		font-size: 11px;
@@ -829,11 +955,11 @@
 		font-weight: 550;
 	}
 	.tune {
-		margin-left: auto;
+		flex: none;
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		height: 28px;
+		height: 32px;
 		padding: 0 10px;
 		border-radius: 8px;
 		font-size: 12.5px;
@@ -901,7 +1027,7 @@
 	}
 
 	.board {
-		margin-top: 20px;
+		margin-top: 12px;
 	}
 	.head {
 		display: flex;
@@ -1017,47 +1143,109 @@
 		font-size: 12px;
 		margin-top: 36px;
 	}
+	@media (max-width: 1100px) {
+		.recipe {
+			display: none;
+		}
+		.rpick {
+			display: block;
+		}
+		.toggle .long {
+			display: none;
+		}
+		.toggle .short {
+			display: inline;
+		}
+	}
 	@media (max-width: 900px) {
+		.hero {
+			padding: 20px 0 16px;
+		}
 		.inner {
 			grid-template-columns: 1fr;
-			gap: 18px;
+			gap: 14px;
 		}
 		.kpis {
-			grid-template-columns: repeat(2, auto);
-			justify-content: start;
+			grid-template-columns: repeat(4, auto);
+			justify-content: space-between;
+			gap: 4px 16px;
+			padding-bottom: 0;
+		}
+		.kpis .v {
+			font-size: 20px;
+		}
+		.kpis .k {
+			font-size: 10.5px;
+			letter-spacing: 0.04em;
+		}
+		h1 {
+			margin: 8px 0 6px;
 		}
 	}
 	@media (max-width: 640px) {
+		.hero {
+			padding: 14px 0 12px;
+		}
+		.cohort,
+		.dot,
+		.lede {
+			display: none;
+		}
+		h1 {
+			font-size: 40px;
+			margin-bottom: 0;
+		}
+		.inner {
+			gap: 12px;
+		}
 		.kpis .v {
-			font-size: 20px;
+			font-size: 17px;
+		}
+		.kpis .k {
+			text-transform: none;
+			letter-spacing: 0;
+			font-size: 11px;
 		}
 		.controls {
 			position: relative;
 			top: auto;
+			margin-top: 12px;
+		}
+		.tabs > .tab,
+		.more > button {
+			padding: 0 11px;
+		}
+		.tabs {
+			mask-image: linear-gradient(90deg, black 82%, transparent);
 		}
 		.filters {
-			display: grid;
-			grid-template-columns: 1fr auto;
+			flex-wrap: wrap;
 		}
-		.search input {
-			width: 100%;
+		.search {
+			flex: 1 1 0;
+			order: 0;
 		}
-		.langs {
-			grid-column: 1 / -1;
-			grid-row: 2;
-			flex-wrap: nowrap;
-			overflow-x: auto;
-			scrollbar-width: none;
-			mask-image: linear-gradient(90deg, black 85%, transparent);
+		.toggle {
+			order: 1;
 		}
-		.chip {
-			flex: none;
+		.pop.lang,
+		.pop.rpick,
+		.tune {
+			order: 2;
 		}
-		.toggle .count {
+		.filters::after {
+			content: '';
+			order: 1;
+			flex-basis: 100%;
+		}
+		.tune .tl,
+		.toggle .count,
+		.hint {
 			display: none;
 		}
 		.head {
-			padding-inline: 4px;
+			justify-content: flex-end;
+			padding: 4px 4px 8px;
 		}
 	}
 </style>

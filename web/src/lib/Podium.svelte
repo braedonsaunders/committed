@@ -137,9 +137,41 @@
 			filter: blur(4px);
 		}
 	}
+	/* narrow screens: three compact medal cards side by side */
 	@media (max-width: 820px) {
 		.podium {
+			gap: 8px;
+		}
+		.card {
 			grid-template-columns: 1fr;
+			justify-items: center;
+			text-align: center;
+			row-gap: 6px;
+			padding: 14px 8px 10px;
+			border-radius: 14px;
+		}
+		.id {
+			align-items: center;
+			width: 100%;
+		}
+		.id strong {
+			max-width: 100%;
+			font-size: 13px;
+		}
+		.id span,
+		.unit,
+		.spark {
+			display: none;
+		}
+		.val {
+			align-items: center;
+		}
+		.big {
+			font-size: 19px;
+		}
+		.place {
+			top: 6px;
+			left: 8px;
 		}
 	}
 </style>
