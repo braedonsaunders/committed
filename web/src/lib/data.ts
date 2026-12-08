@@ -23,6 +23,7 @@ export type User = {
 	weeks: number[];
 	days?: string; // only in profile files; location pages fetch /data/days/<slug>.json lazily
 	real?: boolean;
+	pct?: Partial<Record<string, number>>;
 };
 
 export type Location = {
@@ -108,6 +109,8 @@ export type Ranked = User & {
 
 /** Percentile of each user on each metric within the cohort (0..1, ties share). */
 export function percentiles(users: User[]): Map<string, Record<ScoreInput, number>> {
+	// real data ships percentiles against the whole 1,000-person cohort; prefer those
+	if (users.length && users.every((u) => u.pct)) return new Map(users.map((u) => [u.login, u.pct as Record<ScoreInput, number>]));
 	const out = new Map<string, Record<ScoreInput, number>>();
 	for (const u of users) out.set(u.login, {} as Record<ScoreInput, number>);
 	const keys: ScoreInput[] = ['commits', 'merged', 'reviews', 'reach', 'repos', 'activeDays', 'stars', 'prs', 'issues', 'private', 'followers'];

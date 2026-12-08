@@ -122,12 +122,14 @@
 	</div>
 </section>
 
+{#if places.length}
 <section class="wrap grid-sec">
 	<header><h2>Cities & regions</h2><span>Closer to home</span></header>
 	<div class="grid">
 		{#each places as l, i (l.slug)}{@render card(l, i)}{/each}
 	</div>
 </section>
+{/if}
 
 <section class="wrap manifesto">
 	<div class="m">

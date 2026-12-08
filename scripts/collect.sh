@@ -11,7 +11,7 @@ MAX_AGE_HOURS=${MAX_AGE_HOURS:-72}
 mkdir -p "$OUT"
 [ -x "$BIN" ] || go build -o "$BIN" .
 
-PRIORITY="canada united_states india germany united_kingdom japan brazil france australia china netherlands spain italy poland sweden"
+PRIORITY="canada united_states india germany uk japan brazil france australia china netherlands spain italy poland sweden"
 if [ $# -gt 0 ]; then
   presets=("$@")
 else
