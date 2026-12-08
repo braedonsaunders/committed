@@ -95,11 +95,14 @@
 	const hits = $derived.by((): Hit[] => {
 		const s = q.trim().toLowerCase();
 		if (!s) return [];
-		const countries = C.map((c, ci) => ({ c, ci }))
+		// a country leads only when a word of its name starts with the query ("ether" is a repo, not the Netherlands)
+		const wordStart = (n: string) => n.toLowerCase().split(/[\s-]+/).some((w) => w.startsWith(s)) || n.toLowerCase().startsWith(s);
+		const matching = C.map((c, ci) => ({ c, ci }))
 			.filter(({ c }) => c.name.toLowerCase().includes(s))
-			.sort((a, b) => +!a.c.name.toLowerCase().startsWith(s) - +!b.c.name.toLowerCase().startsWith(s) || b.c.commits - a.c.commits)
-			.slice(0, 3)
-			.map(({ ci }) => ({ kind: 'country' as const, ci }));
+			.sort((a, b) => +!wordStart(a.c.name) - +!wordStart(b.c.name) || b.c.commits - a.c.commits);
+		const toHit = ({ ci }: { ci: number }) => ({ kind: 'country' as const, ci });
+		const countries = matching.filter(({ c }) => wordStart(c.name)).slice(0, 3).map(toHit);
+		const inner = matching.filter(({ c }) => !wordStart(c.name)).slice(0, 2).map(toHit);
 		const rank = (r: Repo) => {
 			const n = r.name.toLowerCase(), base = n.split('/')[1] ?? n;
 			return n === s || base === s ? 0 : base.startsWith(s) ? 1 : n.startsWith(s) ? 2 : n.includes(s) ? 3 : 9;
@@ -114,7 +117,7 @@
 			if (k < 9) found.push({ r, k });
 		}
 		found.sort((a, b) => a.k - b.k || b.r.cs.length - a.r.cs.length || b.r.stars - a.r.stars);
-		return [...countries, ...found.slice(0, 8).map(({ r }) => ({ kind: 'repo' as const, repo: r }))];
+		return [...countries, ...found.slice(0, 8).map(({ r }) => ({ kind: 'repo' as const, repo: r })), ...inner];
 	});
 	$effect(() => {
 		void q;
@@ -162,6 +165,15 @@
 	const related = $derived.by(() => {
 		if (sel?.kind !== 'repo') return [];
 		const me = sel.repo, mine = new Set(me.cs.map(([ci]) => ci));
+		if (me.cs.length === 1) {
+			const ci = me.cs[0][0];
+			return repos
+				.map((r) => ({ r, w: r.cs.find(([c]) => c === ci)?.[1] ?? 0 }))
+				.filter((x) => x.w > 0)
+				.sort((a, b) => b.w - a.w)
+				.slice(0, 8)
+				.map((x) => x.r);
+		}
 		return repos
 			.filter((r) => r.name !== me.name)
 			.map((r) => ({ r, k: r.cs.reduce((n, [ci]) => n + +mine.has(ci), 0) / Math.sqrt(r.cs.length) }))
@@ -345,7 +357,7 @@
 						{/each}
 					</ul>
 					{#if related.length}
-						<h3>Built by the same countries</h3>
+						<h3>{r.cs.length === 1 ? `Shared projects from ${C[r.cs[0][0]].name}` : 'Built by the same countries'}</h3>
 						<div class="chips">
 							{#each related as x}
 								<button class="chip" onclick={() => selectRepo(x)} title={x.name}><img src={avatar(x.name, 32)} alt="" width="16" height="16" loading="lazy" />{short(x.name)}<span class="num">{x.cs.length}</span></button>

@@ -54,7 +54,7 @@ for (const f of readdirSync(rawDir).filter((f) => f.endsWith('.json')).sort()) {
 		if (seen.has(login)) continue; // someone who matches two countries counts once
 		seen.add(login);
 		for (const r of u.topRepos ?? []) {
-			if (r.name.split('/')[0].toLowerCase() === login) continue; // their own repos connect no one
+			// own repos count too: a link still needs developers from two countries, and search should find everything
 			if (!repos.has(r.name)) repos.set(r.name, { stars: r.stars, by: new Map(), devs: new Map() });
 			const rec = repos.get(r.name);
 			rec.by.set(ci, (rec.by.get(ci) ?? 0) + r.commits);
