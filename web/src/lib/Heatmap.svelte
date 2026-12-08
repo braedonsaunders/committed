@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	// drawn in the browser only: crawlers don't need it and it keeps the HTML small
+	let mounted = $state(false);
+	onMount(() => (mounted = true));
 	// GitHub-style year calendar from a string of levels 0–4, revealed with a diagonal sweep.
 	let { days, cell = 10, gap = 3, weeks: show = 53, animate = true }: { days: string; cell?: number; gap?: number; weeks?: number; animate?: boolean } = $props();
 	const cols = $derived.by(() => {
@@ -10,6 +14,7 @@
 	const step = $derived(cell + gap);
 </script>
 
+{#if mounted}
 <svg width={cols.length * step - gap} height={7 * step - gap} viewBox="0 0 {cols.length * step - gap} {7 * step - gap}" class:animate aria-hidden="true">
 	{#each cols as col, x}
 		{#each col as lvl, y}
@@ -17,6 +22,9 @@
 		{/each}
 	{/each}
 </svg>
+{:else}
+<svg width={cols.length * step - gap} height={7 * step - gap} viewBox="0 0 {cols.length * step - gap} {7 * step - gap}" aria-hidden="true"></svg>
+{/if}
 
 <style>
 	svg {

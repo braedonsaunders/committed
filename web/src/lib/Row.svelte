@@ -6,7 +6,7 @@
 	import Sparkline from './Sparkline.svelte';
 	import Heatmap from './Heatmap.svelte';
 	import type { MetricKey, Ranked, ScoreInput } from './data';
-	import { fmt, full, langColor, metric } from './data';
+	import { fmt, full, langColor, metric, profilePath } from './data';
 
 	let {
 		u,
@@ -15,6 +15,7 @@
 		index,
 		open,
 		ranks,
+		days = null,
 		ontoggle
 	}: {
 		u: Ranked;
@@ -23,6 +24,7 @@
 		index: number;
 		open: boolean;
 		ranks: Record<string, number>;
+		days?: string | null;
 		ontoggle: () => void;
 	} = $props();
 
@@ -41,7 +43,21 @@
 </script>
 
 <div class="row" role="listitem" class:open class:real={u.real} style="--i:{Math.min(index, 24)}">
-	<button class="line" onclick={ontoggle} aria-expanded={open}>
+	<div
+		class="line"
+		role="button"
+		tabindex="0"
+		aria-expanded={open}
+		onclick={(e) => {
+			if (!(e.target as HTMLElement).closest('a')) ontoggle();
+		}}
+		onkeydown={(e) => {
+			if (e.key === 'Enter' || e.key === ' ') {
+				e.preventDefault();
+				ontoggle();
+			}
+		}}
+	>
 		<span class="rank num">
 			<span class="n">{u.rank}</span>
 			{#if by !== 'commits' && delta !== 0}
@@ -54,7 +70,7 @@
 			<Avatar login={u.login} name={u.name} src={u.avatar} size={36} />
 			<span class="id">
 				<span class="nm">
-					{u.name ?? u.login}
+					<a class="who-link" href={profilePath(u.login)}>{u.name ?? u.login}</a>
 					{#if u.farm}<span class="tag" title="{Math.round(u.focus * 100)}% of commits in one repository with no stars">single repo</span>{/if}
 					{#if u.real}<span class="tag live" title="Real numbers pulled from GitHub">real</span>{/if}
 				</span>
@@ -76,7 +92,7 @@
 			<span class="v num"><Counter value={value} key={by} duration={900} /></span>
 			<span class="track"><span class="fill" style="width:{Math.max(2, bar * 100)}%"></span></span>
 		</span>
-	</button>
+	</div>
 
 	{#if open}
 		<div class="detail" transition:slide={{ duration: 450, easing: quintOut }}>
@@ -86,7 +102,7 @@
 						<h4>Last 12 months</h4>
 						<span class="num">{full(u.commits + u.prs + u.reviews + u.issues + u.private)} contributions</span>
 					</header>
-					<Heatmap days={u.days} cell={10} gap={3} />
+					{#if days}<Heatmap {days} cell={10} gap={3} />{:else}<div class="hm-skel"></div>{/if}
 					<div class="facts">
 						<div><b class="num">{u.activeDays}</b><span>active days</span></div>
 						<div><b class="num">{u.streak}</b><span>day best streak</span></div>
@@ -119,7 +135,7 @@
 			</div>
 			<div class="foot">
 				<span>{u.company}</span>
-				<a href="https://github.com/{u.login}" target="_blank" rel="noreferrer">Open @{u.login} on GitHub ↗</a>
+				<span class="foot-links"><a href={profilePath(u.login)}>Full profile →</a><a href="https://github.com/{u.login}" target="_blank" rel="noopener">GitHub ↗</a></span>
 			</div>
 		</div>
 	{/if}
@@ -145,6 +161,9 @@
 		color: var(--text);
 	}
 	.line {
+		cursor: pointer;
+		outline: none;
+		border-radius: 14px;
 		width: 100%;
 		display: grid;
 		grid-template-columns: 64px minmax(0, 1fr) 168px repeat(3, 74px) 148px;
@@ -441,8 +460,37 @@
 		font-size: 12.5px;
 		color: var(--dim);
 	}
+	.foot-links {
+		display: flex;
+		gap: 18px;
+	}
 	.foot a {
 		color: var(--accent);
+	}
+	.line:focus-visible {
+		box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 50%, transparent);
+	}
+	.who-link {
+		color: inherit;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.who-link:hover {
+		color: var(--accent);
+	}
+	.hm-skel {
+		width: 686px;
+		max-width: 100%;
+		height: 88px;
+		border-radius: 8px;
+		background: linear-gradient(90deg, var(--panel), var(--panel-2), var(--panel));
+		background-size: 200% 100%;
+		animation: shimmer 1.2s linear infinite;
+	}
+	@keyframes shimmer {
+		to {
+			background-position: -200% 0;
+		}
 	}
 	@keyframes rise {
 		from {

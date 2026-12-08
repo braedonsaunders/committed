@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	// drawn in the browser only: crawlers don't need it and it keeps the HTML small
+	let mounted = $state(false);
+	onMount(() => (mounted = true));
 	let { values, width = 120, height = 28, color = 'var(--accent)', fill = true, delay = 0 }: { values: number[]; width?: number; height?: number; color?: string; fill?: boolean; delay?: number } = $props();
 
 	const id = `sp${Math.random().toString(36).slice(2, 8)}`;
@@ -18,6 +22,7 @@
 	});
 </script>
 
+{#if mounted}
 <svg viewBox="0 0 {width} {height}" {width} {height} preserveAspectRatio="none" style="--d:{delay}ms; color:{color}" aria-hidden="true">
 	<defs>
 		<linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
@@ -28,6 +33,9 @@
 	{#if fill}<path class="area" d="{path} L{width},{height} L0,{height} Z" fill="url(#{id})" />{/if}
 	<path class="line" d={path} fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" pathLength="1" vector-effect="non-scaling-stroke" />
 </svg>
+{:else}
+<svg width={width} height={height} viewBox="0 0 {width} {height}" aria-hidden="true"></svg>
+{/if}
 
 <style>
 	svg {

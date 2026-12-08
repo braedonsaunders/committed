@@ -5,6 +5,8 @@
 	import Counter from '#lib/Counter.svelte';
 	import { goto } from '$app/navigation';
 	import { fmt } from '#lib/data';
+	import Seo from '#lib/Seo.svelte';
+	import { SITE_NAME, abs } from '#lib/site';
 
 	let { data } = $props();
 	const locs = $derived(data.index.locations);
@@ -43,10 +45,22 @@
 	}
 </script>
 
-<svelte:head>
-	<title>committed · uncapped GitHub leaderboards</title>
-	<meta name="description" content="The most active developers on GitHub in every country and city: commits, merged PRs, reviews, reach and a score you can tune. No caps." />
-</svelte:head>
+<Seo
+	title="committed · Top GitHub developers by country and city, uncapped"
+	description="The most active GitHub developers in every country and city, ranked by commits, merged pull requests, reviews, reach and a score you can tune. No caps, nobody hidden."
+	path="/"
+	noindex={data.index.preview}
+	jsonld={[
+		{ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: abs('/'), description: 'Uncapped GitHub developer rankings by location.' },
+		{ '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: abs('/'), logo: abs('/icon-512.png'), sameAs: ['https://github.com/braedonsaunders/committed'] },
+		{
+			'@context': 'https://schema.org',
+			'@type': 'ItemList',
+			name: 'GitHub developer rankings by location',
+			itemListElement: locs.map((l, i) => ({ '@type': 'ListItem', position: i + 1, name: `Top GitHub developers in ${l.name}`, url: abs(`/${l.slug}`) }))
+		}
+	]}
+/>
 
 <section class="hero">
 	<div class="field"><HeatField cell={13} gap={5} /></div>
@@ -200,6 +214,7 @@
 		display: grid;
 		height: 1.12em;
 		overflow: hidden;
+		grid-template-columns: minmax(0, 1fr);
 		justify-items: center;
 		transition: width 700ms var(--ease);
 		animation: in 1s var(--ease) 120ms both;

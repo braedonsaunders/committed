@@ -1,9 +1,26 @@
 <script lang="ts">
 	import { METRICS, RECIPES, metric } from '#lib/data';
 	import type { ScoreInput } from '#lib/data';
+	import Seo from '#lib/Seo.svelte';
 </script>
 
-<svelte:head><title>How it works · committed</title></svelte:head>
+<Seo
+	title="How committed ranks GitHub developers: metrics, score and no caps"
+	description="How committed ranks the most active GitHub developers in each location: commits, merged PRs, reviews, reach, repos and active days, blended into a tunable percentile score. No activity caps."
+	path="/about"
+	jsonld={[
+		{
+			'@context': 'https://schema.org',
+			'@type': 'FAQPage',
+			mainEntity: [
+				{ q: 'How are developers chosen?', a: 'For each place, the 1,000 most-followed GitHub users who list it as their location, ranked on their last 12 months of public activity.' },
+				{ q: 'How is the score calculated?', a: 'Each metric becomes a percentile within the location; the score is a weighted average of those percentiles from 0 to 100. Recipes change the weights, and you can tune them yourself.' },
+				{ q: 'Are prolific developers removed?', a: 'No. There are no activity caps. Accounts with nearly all commits in one starless repository are labelled, and can optionally be hidden.' },
+				{ q: 'How do I get listed?', a: 'Set your GitHub profile location to the place you want to be ranked in. Turn on private contribution counts on GitHub if you want those included.' }
+			].map((x) => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } }))
+		}
+	]}
+/>
 
 <article class="wrap">
 	<p class="eyebrow">How it works</p>

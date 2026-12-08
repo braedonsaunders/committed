@@ -21,7 +21,7 @@ export type User = {
 	focus: number;
 	topRepos: Repo[];
 	weeks: number[];
-	days: string;
+	days?: string; // only in profile files; location pages fetch /data/days/<slug>.json lazily
 	real?: boolean;
 };
 
@@ -158,3 +158,52 @@ export const LANG_COLORS: Record<string, string> = {
 	Haskell: '#5e5086', Lua: '#4f5bd5', Dart: '#00b4ab', OCaml: '#ef7a08', 'C#': '#178600', PHP: '#7a86b8', Other: '#6b7280'
 };
 export const langColor = (l: string) => LANG_COLORS[l] ?? '#6b7280';
+
+// ---------- URLs and search copy ----------
+export const METRIC_SLUG: Record<MetricKey, string> = {
+	score: '',
+	commits: 'commits',
+	merged: 'merged-prs',
+	reviews: 'reviews',
+	reach: 'reach',
+	repos: 'repos',
+	activeDays: 'active-days',
+	stars: 'stars',
+	prs: 'pull-requests',
+	issues: 'issues',
+	private: 'private',
+	followers: 'followers'
+};
+export const slugToMetric = (s: string | undefined): MetricKey | null => {
+	if (!s) return 'score';
+	const hit = (Object.entries(METRIC_SLUG) as [MetricKey, string][]).find(([, v]) => v === s);
+	return hit ? hit[0] : null;
+};
+export const locationPath = (slug: string, by: MetricKey = 'score') => (by === 'score' ? `/${slug}` : `/${slug}/${METRIC_SLUG[by]}`);
+export const profilePath = (login: string) => `/dev/${login.toLowerCase()}`;
+
+/** The search query each page should own, e.g. "Most merged pull requests in Canada". */
+export function headline(by: MetricKey, place: string): string {
+	const p = place === 'Worldwide' ? 'the world' : place;
+	switch (by) {
+		case 'score': return `Top GitHub developers in ${p}`;
+		case 'commits': return `Most GitHub commits in ${p}`;
+		case 'merged': return `Most merged pull requests in ${p}`;
+		case 'reviews': return `Top code reviewers in ${p}`;
+		case 'reach': return `Widest-reaching GitHub developers in ${p}`;
+		case 'repos': return `GitHub developers with the most repos in ${p}`;
+		case 'activeDays': return `Most consistent GitHub developers in ${p}`;
+		case 'stars': return `Most starred GitHub developers in ${p}`;
+		case 'prs': return `Most pull requests opened in ${p}`;
+		case 'issues': return `Most GitHub issues opened in ${p}`;
+		case 'private': return `Most private GitHub contributions in ${p}`;
+		case 'followers': return `Most followed GitHub users in ${p}`;
+	}
+}
+
+/** The headline without the place, for the small line above the big location name. */
+export function headlinePre(by: MetricKey, place: string): string {
+	const h = headline(by, '\u0000');
+	const pre = h.slice(0, h.indexOf('\u0000')).trim();
+	return place === 'Worldwide' ? pre.replace(/ in$/, '') : pre;
+}

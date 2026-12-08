@@ -233,12 +233,32 @@ function seededBraedon() {
 }
 
 const index = [];
+const people = new Map(); // login -> { user, placements }
 const generated = new Date().toISOString();
+const RANKED = ['commits', 'merged', 'reviews', 'reach', 'repos', 'activeDays', 'stars', 'followers'];
+const W = { commits: 22, merged: 20, reviews: 12, reach: 18, repos: 10, activeDays: 12, stars: 6 };
+const totalW = Object.values(W).reduce((a, b) => a + b, 0);
+mkdirSync(join(out, 'u'), { recursive: true });
+mkdirSync(join(out, 'days'), { recursive: true });
 for (const loc of LOCATIONS) {
 	rand = mulberry32(hash(loc.slug));
 	const used = new Set();
 	const users = Array.from({ length: 180 }, (_, i) => makeUser(loc, i, used));
 	if (loc.seed) users.push(seededBraedon());
+
+	// balanced score, same maths as the site (percentile per metric, weighted)
+	const score = new Map(users.map((u) => [u.login, 0]));
+	for (const [k, w] of Object.entries(W)) {
+		const sorted = [...users].sort((a, b) => a[k] - b[k]);
+		sorted.forEach((u, i) => score.set(u.login, score.get(u.login) + (100 * w * i) / (sorted.length - 1) / totalW));
+	}
+	const ranks = new Map(users.map((u) => [u.login, {}]));
+	for (const k of [...RANKED, 'score']) {
+		const val = (u) => (k === 'score' ? score.get(u.login) : u[k]);
+		[...users].sort((a, b) => val(b) - val(a)).forEach((u, i) => (ranks.get(u.login)[k] = i + 1));
+	}
+
+	const days = Object.fromEntries(users.map((u) => [u.login, u.days]));
 	const file = {
 		slug: loc.slug,
 		name: loc.name,
@@ -249,16 +269,19 @@ for (const loc of LOCATIONS) {
 		cohort: loc.cohort,
 		minFollowers: loc.minFollowers,
 		preview: true,
-		users
+		users: users.map(({ days, ...u }) => u)
 	};
 	writeFileSync(join(out, `${loc.slug}.json`), JSON.stringify(file));
-	// #1 by the default (balanced) score, same maths as the site
-	const W = { commits: 22, merged: 20, reviews: 12, reach: 18, repos: 10, activeDays: 12, stars: 6 };
-	const score = new Map(users.map((u) => [u.login, 0]));
-	for (const [k, w] of Object.entries(W)) {
-		const sorted = [...users].sort((a, b) => a[k] - b[k]);
-		sorted.forEach((u, i) => score.set(u.login, score.get(u.login) + (w * i) / (sorted.length - 1)));
+	writeFileSync(join(out, 'days', `${loc.slug}.json`), JSON.stringify(days));
+
+	for (const u of users) {
+		const key = u.login.toLowerCase();
+		if (!people.has(key)) people.set(key, { user: u, placements: [] });
+		const rec = people.get(key);
+		if (rec.user.real !== u.real) continue; // mock logins can collide across locations; only merge the same person
+		rec.placements.push({ slug: loc.slug, name: loc.name, flag: loc.flag, kind: loc.kind, of: users.length, score: Math.round(score.get(u.login) * 10) / 10, ranks: ranks.get(u.login) });
 	}
+
 	const leader = [...users].sort((a, b) => score.get(b.login) - score.get(a.login))[0];
 	index.push({
 		slug: loc.slug,
@@ -273,5 +296,10 @@ for (const loc of LOCATIONS) {
 		leader: { login: leader.login, name: leader.name, avatar: leader.avatar, weeks: leader.weeks }
 	});
 }
+for (const [key, rec] of people) {
+	rec.placements.sort((a, b) => a.ranks.score - b.ranks.score);
+	writeFileSync(join(out, 'u', `${key}.json`), JSON.stringify({ generated, preview: true, ...rec }));
+}
+writeFileSync(join(out, 'u', 'index.json'), JSON.stringify([...people.keys()]));
 writeFileSync(join(out, 'locations.json'), JSON.stringify({ generated, preview: true, locations: index }));
-console.log(`wrote ${index.length} locations to ${out}`);
+console.log(`wrote ${index.length} locations and ${people.size} profiles to ${out}`);
