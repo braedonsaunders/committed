@@ -52,7 +52,8 @@ type cohort struct {
 	Generated      time.Time        `json:"generated"`
 	TotalUserCount int              `json:"totalUserCount"`
 	MinFollowers   int              `json:"minFollowers"`
-	Users          []github.Profile `json:"users"` // only the search's fields
+	Users          []github.Profile `json:"users"`  // only the search's fields
+	Seeded         bool             `json:"seeded"` // from a lane's raw file, so commits are known
 }
 
 type place struct {
@@ -70,6 +71,7 @@ type entry struct {
 	places   []*place
 	light    []github.Bucket // buckets without days or repos: enough to plan
 	commits  int
+	known    bool // commits is a measurement, not a default
 	active   time.Time
 	failures int
 	retryAt  time.Time
@@ -185,6 +187,7 @@ func lightOf(r *github.Record) []github.Bucket {
 
 func (d *daemon) learn(e *entry, r *github.Record) {
 	e.light = lightOf(r)
+	e.known = true
 	e.missing = r.Missing
 	e.active = r.LastActive()
 	e.commits = 0
@@ -233,7 +236,7 @@ func (d *daemon) loadPlaces(only string) {
 			}
 		}
 		if p.cohort == nil && c.has { // the lanes already searched this place: reuse their cohort
-			p.cohort = &cohort{Preset: name, TotalUserCount: raw.TotalUserCount, MinFollowers: raw.MinFollowers}
+			p.cohort = &cohort{Preset: name, TotalUserCount: raw.TotalUserCount, MinFollowers: raw.MinFollowers, Seeded: true}
 			p.cohort.Generated, _ = time.Parse(time.RFC3339, raw.Generated)
 			for _, u := range raw.Users {
 				p.cohort.Users = append(p.cohort.Users, github.Profile{Login: u.Login, Name: u.Name, Avatar: u.Avatar, Company: u.Company, Location: u.Location, Followers: u.Followers, Commits: u.Commits})
@@ -277,7 +280,7 @@ func (d *daemon) register(p *place) {
 		k := strings.ToLower(u.Login)
 		e := d.users[k]
 		if e == nil {
-			e = &entry{login: u.Login, rank: p.rank, commits: u.Commits}
+			e = &entry{login: u.Login, rank: p.rank, commits: u.Commits, known: p.cohort.Seeded}
 			d.users[k] = e
 		}
 		e.rank = min(e.rank, p.rank)
@@ -379,8 +382,11 @@ func (d *daemon) classify(e *entry, now time.Time) (task, bool) {
 }
 
 func weight(t task) float64 {
+	if !t.e.known {
+		return 0.7 // a stranger may be anyone; about three to a request
+	}
 	if t.rebase {
-		return 0.15 + float64(t.e.commits)/4000
+		return 0.2 + float64(t.e.commits)/3000
 	}
 	return 0.08 + float64(t.e.commits)/12/2000
 }
