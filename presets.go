@@ -667,18 +667,24 @@ func withinPresetLimit(users []github.User, locations []string) []github.User {
 		return users
 	}
 	return slices.DeleteFunc(users, func(u github.User) bool {
-		count, words := 0, searchWords(u.Location)
-		for _, preset := range PRESETS {
-			if hasAnyTerm(words, preset.include) && !hasAnyTerm(words, preset.exclude) {
-				count++
-			}
-		}
+		count := presetMatches(u.Location)
 		if count > maxPresetMatches {
 			log.Printf("Leaving out %s: their location matches %d presets", u.Login, count)
 			return true
 		}
 		return false
 	})
+}
+
+// presetMatches counts the presets whose search would find this location.
+func presetMatches(location string) int {
+	count, words := 0, searchWords(location)
+	for _, preset := range PRESETS {
+		if hasAnyTerm(words, preset.include) && !hasAnyTerm(words, preset.exclude) {
+			count++
+		}
+	}
+	return count
 }
 
 // hasAnyTerm reports whether words, as returned by searchWords, contain every

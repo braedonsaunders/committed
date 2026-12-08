@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"time"
 
 	"most-active-github-users-counter/output"
 	"most-active-github-users-counter/top"
@@ -31,7 +32,8 @@ func main() {
 	token := flag.String("token", LookupEnvOrString("GITHUB_TOKEN", ""), "Github auth token")
 	amount := flag.Int("amount", 256, "Amount of users to show")
 	considerNum := flag.Int("consider", 1000, "Amount of users to consider")
-	outputOpt := flag.String("output", "plain", "Output format: plain, csv")
+	outputOpt := flag.String("output", "plain", "Output format: plain, csv, yaml, json (uncapped, for the committed site)")
+	workers := flag.Int("workers", 2, "Concurrent GraphQL requests for --output json")
 	fileName := flag.String("file", "", "Output file (optional, defaults to stdout)")
 	presetName := flag.String("preset", "", "Preset (optional)")
 	listPresets := flag.Bool("list-presets", false, "List all available presets as CSV and exit immediately")
@@ -55,6 +57,43 @@ func main() {
 		presetChecksum = PresetChecksum(*presetName)
 	}
 
+	opts := top.Options{Token: *token, Locations: locations, ExcludeLocations: excludeLocations, Amount: *amount, ConsiderNum: *considerNum, PresetTitle: presetTitle, PresetChecksum: presetChecksum}
+
+	if *outputOpt == "json" {
+		// committed's uncapped collector: every metric, no yearly limits and
+		// no multi-preset exclusion (presetMatches is recorded instead).
+		collection, err := top.CollectProfiles(opts, *workers)
+		if err != nil {
+			log.Fatal(err)
+		}
+		for i := range collection.Users {
+			collection.Users[i].PresetMatches = presetMatches(collection.Users[i].Location)
+		}
+		title := presetTitle
+		if title == "" {
+			title = "Custom"
+		}
+		raw := output.RawLocation{
+			Preset:         *presetName,
+			Title:          title,
+			Include:        locations,
+			Exclude:        excludeLocations,
+			Checksum:       presetChecksum,
+			Generated:      time.Now().UTC().Format(time.RFC3339),
+			Since:          collection.Since.Format(time.RFC3339),
+			Consider:       *considerNum,
+			TotalUserCount: collection.TotalUserCount,
+			MinFollowers:   collection.MinFollowers,
+			Skipped:        collection.Skipped,
+			Stats:          collection.Stats,
+			Users:          collection.Users,
+		}
+		writeOutput(*fileName, func(w *bufio.Writer) error { return output.JSONOutput(raw, w) })
+		log.Printf("Collected %d users (%d skipped) in %.0fs with %d queries costing %d points",
+			len(raw.Users), len(raw.Skipped), raw.Stats.Seconds, raw.Stats.Queries, raw.Stats.Cost)
+		return
+	}
+
 	var format output.Format
 
 	if *outputOpt == "plain" {
@@ -67,7 +106,6 @@ func main() {
 		log.Fatal("Unrecognized output format: ", *outputOpt)
 	}
 
-	opts := top.Options{Token: *token, Locations: locations, ExcludeLocations: excludeLocations, Amount: *amount, ConsiderNum: *considerNum, PresetTitle: presetTitle, PresetChecksum: presetChecksum}
 	data, err := top.GithubTop(opts)
 
 	if err != nil {
@@ -75,9 +113,14 @@ func main() {
 	}
 	data.Users = withinPresetLimit(data.Users, locations)
 
+	writeOutput(*fileName, func(w *bufio.Writer) error { return format(data, w, opts) })
+}
+
+// writeOutput writes to the file, or stdout when there's none.
+func writeOutput(fileName string, write func(*bufio.Writer) error) {
 	var writer *bufio.Writer
-	if *fileName != "" {
-		f, err := os.Create(*fileName)
+	if fileName != "" {
+		f, err := os.Create(fileName)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -86,12 +129,12 @@ func main() {
 	} else {
 		writer = bufio.NewWriter(os.Stdout)
 	}
-
-	err = format(data, writer, opts)
-	if err != nil {
+	if err := write(writer); err != nil {
 		log.Fatal(err)
 	}
-	writer.Flush()
+	if err := writer.Flush(); err != nil {
+		log.Fatal(err)
+	}
 }
 
 func LookupEnvOrString(key string, defaultVal string) string {

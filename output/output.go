@@ -2,6 +2,7 @@ package output
 
 import (
 	"encoding/csv"
+	"encoding/json"
 	"fmt"
 	"io"
 	"math"
@@ -23,6 +24,36 @@ const (
 	contributionsLimit = 10000 // Contributions tab, ~27/day
 	allLimit           = 20000 // All tab, ~55/day
 )
+
+// RawLocation is what --output json writes: one location's cohort with every
+// metric and no caps. web/scripts/assemble.mjs turns these into the site's data.
+type RawLocation struct {
+	Preset         string              `json:"preset"`
+	Title          string              `json:"title"`
+	Include        []string            `json:"include"`
+	Exclude        []string            `json:"exclude"`
+	Checksum       string              `json:"checksum"`
+	Generated      string              `json:"generated"`
+	Since          string              `json:"since"`
+	Consider       int                 `json:"consider"`
+	TotalUserCount int                 `json:"totalUserCount"`
+	MinFollowers   int                 `json:"minFollowers"`
+	Skipped        []string            `json:"skipped"`
+	Stats          github.CollectStats `json:"stats"`
+	Users          []github.Profile    `json:"users"`
+}
+
+// JSONOutput writes a collected location for the site, uncapped.
+func JSONOutput(raw RawLocation, writer io.Writer) error {
+	for _, list := range []*[]string{&raw.Include, &raw.Exclude, &raw.Skipped} {
+		if *list == nil {
+			*list = []string{}
+		}
+	}
+	encoder := json.NewEncoder(writer)
+	encoder.SetEscapeHTML(false)
+	return encoder.Encode(raw)
+}
 
 type Format func(results github.GithubSearchResults, writer io.Writer, options top.Options) error
 

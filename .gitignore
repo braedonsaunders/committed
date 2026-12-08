@@ -5,3 +5,7 @@
 /site/*.md
 !/site/index.md
 !/site/faq.md
+
+# raw collector output
+/data/raw/
+/collector
