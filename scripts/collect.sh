@@ -2,6 +2,7 @@
 # Collects raw per-location data for the site, resumable: a location already
 # collected within MAX_AGE_HOURS is skipped. Usage:
 #   GITHUB_TOKEN=... scripts/collect.sh [preset ...]     (default: every preset, priority ones first)
+# Run it N times in parallel for N lanes; clear stale locks with: rm -rf data/raw/*.lock
 set -uo pipefail
 cd "$(dirname "$0")/.."
 OUT=${OUT:-data/raw}
@@ -28,10 +29,13 @@ for preset in "${presets[@]}"; do
   if [ -f "$file" ] && [ -z "$(find "$file" -mmin +$((MAX_AGE_HOURS * 60)))" ]; then
     echo "skip $preset (fresh)"; continue
   fi
+  # lock per place, so several lanes can run this script side by side
+  mkdir "$file.lock" 2>/dev/null || { echo "skip $preset (another lane has it)"; continue; }
   echo "=== $preset $(date -u +%H:%M:%S)"
   if "$BIN" --preset "$preset" --output json --workers "$WORKERS" --file "$file.tmp" 2> >(grep -E "Collected|Skipping|FAIL|rror" >&2); then
     mv "$file.tmp" "$file"
   else
     echo "FAILED $preset"; rm -f "$file.tmp"
   fi
+  rmdir "$file.lock"
 done

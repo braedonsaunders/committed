@@ -168,10 +168,14 @@ for (const f of files.sort()) {
 	});
 }
 
+const shards = new Map();
 for (const [key, rec] of people) {
 	rec.placements.sort((a, b) => a.ranks.score / a.of - b.ranks.score / b.of);
-	writeFileSync(join(out, 'u', `${key}.json`), JSON.stringify({ generated: newest, preview: false, ...rec }));
+	const shard = key.slice(0, 2).padEnd(2, '_');
+	if (!shards.has(shard)) shards.set(shard, {});
+	shards.get(shard)[key] = { generated: newest, preview: false, ...rec };
 }
+for (const [shard, profiles] of shards) writeFileSync(join(out, 'u', `${shard}.json`), JSON.stringify(profiles));
 writeFileSync(join(out, 'u', 'index.json'), JSON.stringify([...people.keys()].sort()));
 // countries by size of their developer community, world first
 index.sort((a, b) => (a.kind === 'world' ? -1 : b.kind === 'world' ? 1 : b.commits - a.commits));

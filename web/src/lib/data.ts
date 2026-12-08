@@ -210,3 +210,6 @@ export function headlinePre(by: MetricKey, place: string): string {
 	const pre = h.slice(0, h.indexOf('\u0000')).trim();
 	return place === 'Worldwide' ? pre.replace(/ in$/, '') : pre;
 }
+
+/** Profiles ship in shards keyed by the first two characters of the lowercased login. */
+export const shardOf = (login: string) => login.toLowerCase().slice(0, 2).padEnd(2, '_');

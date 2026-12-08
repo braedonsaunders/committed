@@ -296,10 +296,14 @@ for (const loc of LOCATIONS) {
 		leader: { login: leader.login, name: leader.name, avatar: leader.avatar, weeks: leader.weeks }
 	});
 }
+const shards = new Map();
 for (const [key, rec] of people) {
 	rec.placements.sort((a, b) => a.ranks.score - b.ranks.score);
-	writeFileSync(join(out, 'u', `${key}.json`), JSON.stringify({ generated, preview: true, ...rec }));
+	const shard = key.slice(0, 2).padEnd(2, '_');
+	if (!shards.has(shard)) shards.set(shard, {});
+	shards.get(shard)[key] = { generated, preview: true, ...rec };
 }
+for (const [shard, profiles] of shards) writeFileSync(join(out, 'u', `${shard}.json`), JSON.stringify(profiles));
 writeFileSync(join(out, 'u', 'index.json'), JSON.stringify([...people.keys()]));
 writeFileSync(join(out, 'locations.json'), JSON.stringify({ generated, preview: true, locations: index }));
 console.log(`wrote ${index.length} locations and ${people.size} profiles to ${out}`);

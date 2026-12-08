@@ -15,6 +15,7 @@
 		"@fontsource/geist": "^5.3.1",
 		"@resvg/resvg-js": "^2.6.2",
 		"@sveltejs/adapter-static": "^4.0.1",
+		"@sveltejs/adapter-vercel": "^7.0.5",
 		"@sveltejs/kit": "^3.5.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.3",
 		"satori": "^0.64.3",
