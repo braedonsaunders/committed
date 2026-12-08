@@ -6,7 +6,7 @@ export type World = {
 	countries: WorldCountry[];
 	dots: number[];
 	pairs: [number, number, number, [number, number][]][];
-	repos: { name: string; stars: number; cs: [number, number][] }[];
+	repos: { name: string; stars: number; cs: [number, number, number][] }[];
 };
 
 export async function load({ fetch }) {

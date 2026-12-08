@@ -14,7 +14,6 @@ const dataDir = join(here, '..', 'static', 'data');
 const world = createRequire(import.meta.url)('world-atlas/countries-110m.json');
 
 const MAX_PAIRS = 700;
-const MAX_REPOS = 160;
 
 // our place names -> Natural Earth names
 const NE = {
@@ -56,9 +55,10 @@ for (const f of readdirSync(rawDir).filter((f) => f.endsWith('.json')).sort()) {
 		seen.add(login);
 		for (const r of u.topRepos ?? []) {
 			if (r.name.split('/')[0].toLowerCase() === login) continue; // their own repos connect no one
-			if (!repos.has(r.name)) repos.set(r.name, { stars: r.stars, by: new Map() });
+			if (!repos.has(r.name)) repos.set(r.name, { stars: r.stars, by: new Map(), devs: new Map() });
 			const rec = repos.get(r.name);
 			rec.by.set(ci, (rec.by.get(ci) ?? 0) + r.commits);
+			rec.devs.set(ci, (rec.devs.get(ci) ?? 0) + 1);
 		}
 	}
 }
@@ -110,25 +110,22 @@ for (const [name, r] of shared) {
 			p.via.set(name, w);
 		}
 }
+const entry = (r) => [...r.by].filter(([ci]) => countries[ci].mapped).sort((a, b) => b[1] - a[1]).map(([ci, w]) => [ci, w, r.devs.get(ci)]);
 const repoList = shared
-	.map(([name, r]) => ({ name, stars: r.stars, cs: [...r.by].filter(([ci]) => countries[ci].mapped).sort((a, b) => b[1] - a[1]) }))
+	.map(([name, r]) => ({ name, stars: r.stars, cs: entry(r) }))
 	.filter((r) => r.cs.length >= 2)
 	.sort((a, b) => b.cs.length - a.cs.length || b.cs.reduce((s, x) => s + x[1], 0) - a.cs.reduce((s, x) => s + x[1], 0));
-const keepRepos = repoList.slice(0, MAX_REPOS);
-const repoIdx = new Map(keepRepos.map((r, i) => [r.name, i]));
-const extra = []; // repos named in a pair's "via" but outside the top list
-const idxOf = (name) => {
-	if (repoIdx.has(name)) return repoIdx.get(name);
-	const r = repoList.find((x) => x.name === name);
-	repoIdx.set(name, keepRepos.length + extra.length);
-	extra.push(r);
-	return repoIdx.get(name);
-};
+const repoIdx = new Map(repoList.map((r, i) => [r.name, i]));
 const pairList = [...pairs.values()]
 	.sort((x, y) => y.w - x.w)
 	.slice(0, MAX_PAIRS)
-	.map((p) => [p.a, p.b, p.w, [...p.via].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([n, w]) => [idxOf(n), w])]);
-
+	.map((p) => [p.a, p.b, p.w, [...p.via].sort((x, y) => y[1] - x[1]).slice(0, 4).filter(([n]) => repoIdx.has(n)).map(([n, w]) => [repoIdx.get(n), w])]);
+// everything else worth finding, loaded only when someone searches
+const searchOnly = [...repos]
+	.filter(([name, r]) => !repoIdx.has(name) && r.stars >= 10)
+	.map(([name, r]) => [name, r.stars, entry(r)])
+	.filter((x) => x[2].length)
+	.sort((a, b) => b[1] - a[1]);
 const r1 = (n) => Math.round(n * 100) / 100;
 writeFileSync(
 	join(dataDir, 'world.json'),
@@ -138,7 +135,8 @@ writeFileSync(
 		countries: countries.map((c) => ({ ...c, lat: r1(c.lat), lon: r1(c.lon) })),
 		dots,
 		pairs: pairList,
-		repos: [...keepRepos, ...extra].map((r) => ({ name: r.name, stars: r.stars, cs: r.cs }))
+		repos: repoList.map((r) => ({ name: r.name, stars: r.stars, cs: r.cs }))
 	})
 );
-console.log(`world: ${countries.length} countries, ${dots.length / 3} dots, ${pairs.size} links (${pairList.length} kept), ${repoList.length} shared repos`);
+writeFileSync(join(dataDir, 'world-search.json'), JSON.stringify(searchOnly));
+console.log(`world: ${searchOnly.length} search-only repos, ${countries.length} countries, ${dots.length / 3} dots, ${pairs.size} links (${pairList.length} kept), ${repoList.length} shared repos`);

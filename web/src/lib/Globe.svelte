@@ -11,6 +11,12 @@
 		lit = null,
 		focus = null,
 		hovered = $bindable(-1),
+		zoom = $bindable(1),
+		offsetX = 0,
+		offsetY = 0,
+		labels = [],
+		pulse = [],
+		spin = true,
 		onpick
 	}: {
 		countries: WorldCountry[];
@@ -19,6 +25,12 @@
 		lit?: Set<number> | null;
 		focus?: { lat: number; lon: number; at: number } | null;
 		hovered?: number;
+		zoom?: number;
+		offsetX?: number;
+		offsetY?: number;
+		labels?: number[];
+		pulse?: number[];
+		spin?: boolean;
 		onpick?: (ci: number) => void;
 	} = $props();
 
@@ -82,6 +94,9 @@
 		}
 	});
 
+	const radius = (w: number, h: number) => Math.min(w * 0.42, h * 0.4) * zoom;
+	let view = { cx: 0, cy: 0, R: 1 };
+
 	// last frame's screen positions, for hit testing
 	let hitCells: { x: number; y: number; ci: number }[] = [];
 	let hitPoints: { x: number; y: number; ci: number }[] = [];
@@ -111,12 +126,13 @@
 				cLon += dl * 0.07;
 				cLat += (target.lat - cLat) * 0.07;
 				if (Math.abs(dl) < 0.05 && Math.abs(target.lat - cLat) < 0.05) target = null;
-			} else if (!dragging && now > idleUntil) cLon += dt * 0.0045;
+			} else if (spin && !dragging && now > idleUntil) cLon += dt * 0.0045;
 
 			const intro = Math.min(1, (now - born) / 1400);
 			const ease = 1 - Math.pow(1 - intro, 3);
-			const R = Math.min(w * 0.4, h * 0.41) * (0.92 + 0.08 * ease);
-			const cx = w / 2, cy = h / 2;
+			const R = radius(w, h) * (0.92 + 0.08 * ease);
+			const cx = w / 2 + offsetX, cy = h / 2 + offsetY;
+			view = { cx, cy, R };
 			const sl = Math.sin(cLon * RAD), cl = Math.cos(cLon * RAD), st = Math.sin(cLat * RAD), ct = Math.cos(cLat * RAD);
 			const rot = (v: [number, number, number] | number[]) => {
 				const x = v[0] * cl - v[2] * sl;
@@ -194,32 +210,45 @@
 				const scr = p.pts.map((v) => {
 					const [x, y, z] = rot(v);
 					const r = v[3];
-					return { x: cx + x * R * r, y: cy - y * R * r, vis: z > 0 || Math.hypot(x, y) * r > 1.0 };
+					return { x: cx + x * R * r, y: cy - y * R * r, z, vis: z > -0.02 };
 				});
 				const upto = Math.floor(SEG * Math.min(1, grow * 1.4 - p.seed * 0.4));
 				if (upto <= 0) continue;
 				const hot = hovered >= 0 && (p.a === hovered || p.b === hovered);
 				const few = paths.length < 60; // a focused view: fewer, bolder arcs
-				ctx.globalAlpha = (hot ? 0.95 : (few ? 0.45 : 0.22) + 0.5 * p.strength) * ease;
+				const alpha = (hot ? 0.95 : (few ? 0.45 : 0.22) + 0.5 * p.strength) * ease;
 				ctx.strokeStyle = hot ? '#0b7a4c' : '#10b981';
 				ctx.lineWidth = hot ? 2.4 : (few ? 1.2 : 0.6) + 2 * p.strength;
+				// the solid part in one path; near the horizon, segment by segment so it fades out
+				const FADE = 0.28;
+				ctx.globalAlpha = alpha;
 				ctx.beginPath();
 				let pen = false;
 				for (let s = 0; s <= upto; s++) {
 					const q = scr[s];
-					if (!q.vis) { pen = false; continue; }
+					if (q.z < FADE) { pen = false; continue; }
 					if (pen) ctx.lineTo(q.x, q.y);
 					else { ctx.moveTo(q.x, q.y); pen = true; }
 				}
 				ctx.stroke();
+				for (let s = 1; s <= upto; s++) {
+					const a = scr[s - 1], b = scr[s];
+					const zm = Math.min(a.z, b.z);
+					if (zm >= FADE || Math.max(a.z, b.z) <= 0) continue;
+					ctx.globalAlpha = alpha * Math.max(0, Math.min(1, (a.z + b.z) / 2 / FADE)) ** 1.5;
+					ctx.beginPath();
+					ctx.moveTo(a.x, a.y);
+					ctx.lineTo(b.x, b.y);
+					ctx.stroke();
+				}
 				if (upto < SEG) continue;
 				for (let k = 0; k < p.n; k++) {
 					const t = (now * (0.00009 + 0.00006 * p.strength) + p.seed + k / p.n) % 1;
 					const f = t * SEG, i0 = Math.floor(f), i1 = Math.min(SEG, i0 + 1), u = f - i0;
 					const a = scr[i0], b = scr[i1];
-					if (!a.vis || !b.vis) continue;
+					if (a.z <= 0 || b.z <= 0) continue;
 					const x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u;
-					const fade = Math.sin(Math.PI * t);
+					const fade = Math.sin(Math.PI * t) * Math.min(1, Math.min(a.z, b.z) / FADE);
 					ctx.globalAlpha = ease * fade * 0.22;
 					ctx.fillStyle = '#10b981';
 					ctx.beginPath();
@@ -234,6 +263,63 @@
 					ctx.beginPath();
 					ctx.arc(x, y, 1 + 0.5 * p.strength, 0, Math.PI * 2);
 					ctx.fill();
+				}
+			}
+			// a pulse on the hub of the selection
+			for (const ci of pulse) {
+				const c = countries[ci];
+				if (!c?.mapped) continue;
+				const [x, y, z] = rot(vec(c.lat, c.lon));
+				if (z <= 0) continue;
+				const sx = cx + x * R, sy = cy - y * R;
+				for (let k = 0; k < 2; k++) {
+					const t = ((now / 1800 + k / 2) % 1);
+					ctx.globalAlpha = ease * (1 - t) * 0.5;
+					ctx.strokeStyle = '#10b981';
+					ctx.lineWidth = 1.5;
+					ctx.beginPath();
+					ctx.arc(sx, sy, 4 + t * 26, 0, Math.PI * 2);
+					ctx.stroke();
+				}
+			}
+
+			// name labels for the countries in focus, most important first, never overlapping
+			if (labels.length) {
+				ctx.font = '600 11.5px Geist, ui-sans-serif, system-ui, sans-serif';
+				ctx.textBaseline = 'middle';
+				const placed: [number, number, number, number][] = [];
+				for (const ci of labels.slice(0, 40)) {
+					const c = countries[ci];
+					if (!c?.mapped) continue;
+					const [x, y, z] = rot(vec(c.lat, c.lon));
+					if (z <= 0.12) continue;
+					const sx = cx + x * R, sy = cy - y * R;
+					const text = c.name;
+					const tw = ctx.measureText(text).width;
+					const bw = tw + 16, bh = 22;
+					// try upper-right, upper-left, lower-right, lower-left before giving up
+					const spot = [[8, -22], [-8 - bw, -22], [8, 0], [-8 - bw, 0]]
+						.map(([dx, dy]) => [sx + dx, sy + dy] as [number, number])
+						.find(([bx, by]) => bx > 4 && bx + bw < w - 4 && by > 4 && by + bh < h - 4 &&
+							!placed.some(([px, py, pw, ph]) => bx < px + pw + 4 && bx + bw + 4 > px && by < py + ph + 3 && by + bh + 3 > py));
+					if (!spot) continue;
+					const [bx, by] = spot;
+					placed.push([bx, by, bw, bh]);
+					ctx.globalAlpha = ease * Math.min(1, z * 2.5);
+					ctx.strokeStyle = 'rgba(15,20,30,0.18)';
+					ctx.lineWidth = 1;
+					ctx.beginPath();
+					ctx.moveTo(sx, sy);
+					ctx.lineTo(bx < sx ? bx + bw : bx, by + bh / 2);
+					ctx.stroke();
+					ctx.fillStyle = 'rgba(255,255,255,0.94)';
+					ctx.beginPath();
+					ctx.roundRect(bx, by, bw, bh, 11);
+					ctx.fill();
+					ctx.strokeStyle = ci === hovered ? 'rgba(16,185,129,0.6)' : 'rgba(15,20,30,0.08)';
+					ctx.stroke();
+					ctx.fillStyle = '#0d0f14';
+					ctx.fillText(text, bx + 8, by + bh / 2 + 0.5);
 				}
 			}
 			ctx.globalAlpha = 1;
@@ -261,35 +347,65 @@
 		return best;
 	}
 	let downAt = { x: 0, y: 0 };
+	const pointers = new Map<number, { x: number; y: number }>();
+	let pinch: { d: number; z: number } | null = null;
+	const clampZoom = (z: number) => Math.max(0.8, Math.min(3.2, z));
 	function down(e: PointerEvent) {
+		pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+		canvas.setPointerCapture(e.pointerId);
+		if (pointers.size === 2) {
+			const [a, b] = [...pointers.values()];
+			pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: zoom };
+			dragging = false;
+			return;
+		}
 		dragging = true;
 		target = null;
 		lastX = downAt.x = e.clientX;
 		lastY = downAt.y = e.clientY;
-		canvas.setPointerCapture(e.pointerId);
 	}
 	function move(e: PointerEvent) {
 		const r = canvas.getBoundingClientRect();
+		if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+		if (pinch && pointers.size === 2) {
+			const [a, b] = [...pointers.values()];
+			zoom = clampZoom((pinch.z * Math.hypot(a.x - b.x, a.y - b.y)) / pinch.d);
+			return;
+		}
 		if (dragging) {
-			const R = Math.min(r.width * 0.4, r.height * 0.41);
-			cLon -= ((e.clientX - lastX) / R) * 57;
-			cLat = Math.max(-60, Math.min(70, cLat + ((e.clientY - lastY) / R) * 57));
+			const k = 57 / view.R;
+			cLon -= (e.clientX - lastX) * k;
+			cLat = Math.max(-60, Math.min(70, cLat + (e.clientY - lastY) * k));
 			lastX = e.clientX;
 			lastY = e.clientY;
 			idleUntil = performance.now() + 4000;
 		}
 		const x = e.clientX - r.left, y = e.clientY - r.top;
 		hovered = hit(x, y);
-		tip = hovered >= 0 ? { x, y } : null;
+		tip = hovered >= 0 && !dragging ? { x, y } : null;
 	}
 	function up(e: PointerEvent) {
+		pointers.delete(e.pointerId);
+		if (pinch) {
+			if (pointers.size < 2) pinch = null;
+			return;
+		}
 		dragging = false;
 		if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 5) {
 			const r = canvas.getBoundingClientRect();
-			const ci = hit(e.clientX - r.left, e.clientY - r.top);
-			onpick?.(ci);
+			onpick?.(hit(e.clientX - r.left, e.clientY - r.top));
 		}
 	}
+	// wheel zooms (non-passive, so the page doesn't scroll underneath)
+	$effect(() => {
+		const onWheel = (e: WheelEvent) => {
+			e.preventDefault();
+			zoom = clampZoom(zoom * Math.exp(-e.deltaY * 0.0016));
+			idleUntil = performance.now() + 4000;
+		};
+		canvas.addEventListener('wheel', onWheel, { passive: false });
+		return () => canvas.removeEventListener('wheel', onWheel);
+	});
 	const nf = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : n.toLocaleString('en-US'));
 </script>
 
@@ -299,6 +415,7 @@
 		onpointerdown={down}
 		onpointermove={move}
 		onpointerup={up}
+		onpointercancel={up}
 		onpointerleave={() => ((hovered = -1), (tip = null))}
 		class:grab={hovered < 0}
 		aria-label="Globe of countries linked by the repositories they build together"
