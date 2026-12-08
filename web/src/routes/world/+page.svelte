@@ -75,6 +75,7 @@
 	title="The world ships together: countries linked by the GitHub repos they build | committed"
 	description="An interactive globe of {W.totals.links.toLocaleString('en-US')} links between {W.totals.countries} countries whose developers commit to the same open-source repositories."
 	path="/world"
+	noindex
 />
 
 <section class="world">

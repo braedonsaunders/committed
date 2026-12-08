@@ -7,5 +7,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 target=--prod; [ "${1:-}" = "--preview" ] && target=
 node scripts/assemble.mjs
+node scripts/world.mjs
 pnpm build
 vercel deploy --prebuilt $target --yes
