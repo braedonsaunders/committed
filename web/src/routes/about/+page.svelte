@@ -16,6 +16,7 @@
 				{ q: 'How are developers chosen?', a: 'For each place, the 1,000 most-followed GitHub users who list it as their location, ranked on their last 12 months of public activity.' },
 				{ q: 'How is the score calculated?', a: 'Each metric becomes a percentile within the location; the score is a weighted average of those percentiles from 0 to 100. Recipes change the weights, and you can tune them yourself.' },
 				{ q: 'Are prolific developers removed?', a: 'No. There are no activity caps. Accounts with nearly all commits in one starless repository are labelled, and can optionally be hidden.' },
+				{ q: 'How do I get removed?', a: 'Open an issue titled "Remove me" on github.com/braedonsaunders/committed from the GitHub account you want removed. It disappears from every page at the next refresh.' },
 				{ q: 'How do I get listed?', a: 'Set your GitHub profile location to the place you want to be ranked in. Turn on private contribution counts on GitHub if you want those included.' }
 			].map((x) => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } }))
 		}
@@ -74,6 +75,14 @@
 		<p>
 			Nobody is removed for being too active. Accounts that put nearly all their commits into a single repository with no stars are labelled
 			<span class="tag">single repo</span>, and there's a switch to hide them if you want. They're never removed by default.
+		</p>
+	</section>
+
+	<section>
+		<h2>Don't want to be listed?</h2>
+		<p>
+			Open an issue titled <em>Remove me</em> on <a href="https://github.com/braedonsaunders/committed/issues/new?title=Remove%20me">github.com/braedonsaunders/committed</a>
+			from the account you want removed. It comes off every leaderboard and profile page at the next refresh, and stays off.
 		</p>
 	</section>
 

@@ -1,0 +1,3 @@
+# GitHub logins that asked not to be listed on committed, one per line.
+# To be removed, open an issue titled "Remove me" from the account itself:
+# https://github.com/braedonsaunders/committed/issues/new?title=Remove%20me

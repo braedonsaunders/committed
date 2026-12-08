@@ -1,25 +1,38 @@
-# committers.top
+# committed
 
-[![update rankings](https://github.com/ashkulz/committers.top/actions/workflows/update_rankings.yml/badge.svg?branch=master)](https://github.com/ashkulz/committers.top/actions/workflows/update_rankings.yml)
+**[committed.top](https://committed.top)** ranks the most active GitHub developers in every country and city, using no caps and showing every metric.
 
-[committers.top](https://committers.top) ranks the most active GitHub users in each location, using GitHub's public API. Its [FAQ](https://committers.top/faq) explains how the rankings work.
+It's a fork of [committers.top](https://github.com/ashkulz/committers.top) by Ashish Kulkarni (MIT). That project now drops anyone over its yearly activity limits. committed takes a different approach: it keeps everyone and gives you more ways to read the numbers.
+
+- **Every metric, as its own leaderboard:** commits, merged PRs, reviews, reach (stars of the repos you commit to), repos, active days, stars, PRs opened, issues, private contributions and followers.
+- **A blended score.** Each metric becomes a percentile within the place, and the score is a weighted average of those percentiles. High volume alone doesn't put you on top. You can switch recipes (Balanced, Shipper, Collaborator, Impact) or tune the weights yourself.
+- **Labels instead of removal.** Accounts with nearly all their commits in one starless repository are labelled *single repo*, and a switch can hide them. The same rule applies to everyone.
+- **A profile page for each developer.** It shows their year, their placements, a share card and a README badge.
+
+## Don't want to be listed?
+
+Open an issue titled **[Remove me](https://github.com/braedonsaunders/committed/issues/new?title=Remove%20me)** from the account you want removed. It is added to [`optout.txt`](optout.txt) and comes off every page at the next refresh.
 
 ## How it works
 
-* The **update rankings** workflow refreshes each location every few days with the Go CLI in this repository. It keeps the data as a workflow artifact that expires after 14 days, so the data is never committed.
-* The **deploy** workflow builds the Jekyll site in `site/` with that data, publishes it with GitHub Pages and updates the [badges](badges/README.md).
-* GitHub disables the schedule after 60 days without commits. `gh workflow enable update_rankings.yml` restarts it, and the site keeps its last complete version while any lost data is rebuilt.
+| Part | What it does |
+| --- | --- |
+| `main.go`, `github/`, `top/` | The Go collector. For each preset location it finds the 1,000 most-followed users and reads their last 12 months of public activity from GitHub's GraphQL API. |
+| `scripts/collect.sh` | Collects every preset. It is resumable, and you can run several copies side by side as parallel lanes. Output goes to `data/raw/` and is never committed. |
+| `web/scripts/assemble.mjs` | Computes the percentiles, scores and ranks, then writes the JSON files the site reads into `web/static/data/`. |
+| `web/` | The site: SvelteKit on Vercel. Each place's main leaderboard is prerendered. Metric pages, profiles and share cards render on demand and are cached. |
+| `web/scripts/deploy.sh` | Runs assemble, build and a prebuilt deploy to production. |
 
-## Running the CLI
-
-The CLI needs a [GitHub token](https://github.com/settings/tokens) without any scopes, as everything it reads is public. Set it in `GITHUB_TOKEN`, or pass it with `--token` if you don't mind it in your shell history.
-
+```sh
+export GITHUB_TOKEN=...            # a token with no scopes; everything read is public
+scripts/collect.sh canada malta    # or no arguments for every preset
+cd web && pnpm install
+pnpm dev                           # local site with the collected data
+scripts/deploy.sh                  # publish
 ```
-go run . --preset germany --output csv --file germany.csv
-```
 
-`--list-presets` lists the presets, and `--output` takes `plain`, `csv` or `yaml`. The plain and CSV outputs rank by all contributions, so they leave out users above the **All** tab's [yearly limits](https://committers.top/faq#why-am-i-not-on-this-list).
+`go run . --list-presets` lists the locations. City and region presets live in `presets_cities.go`.
 
-## Contributing
+## License
 
-Pull requests go against `master`, for both the code and the website. [CONTRIBUTING.md](CONTRIBUTING.md) covers preset changes and previewing the website.
+MIT, like the upstream project. See [LICENSE](LICENSE).

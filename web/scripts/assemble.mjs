@@ -104,6 +104,13 @@ function toUser(r) {
 }
 
 // ---------- assemble ----------
+// people who asked not to be listed (optout.txt at the repo root)
+const OPTOUT = new Set(
+	readFileSync(join(here, '..', '..', 'optout.txt'), 'utf8')
+		.split('\n')
+		.map((l) => l.replace(/#.*/, '').trim().toLowerCase())
+		.filter(Boolean)
+);
 const files = readdirSync(rawDir).filter((f) => f.endsWith('.json'));
 if (!files.length) throw new Error(`no raw data in ${rawDir}`);
 rmSync(out, { recursive: true, force: true });
@@ -119,7 +126,7 @@ for (const f of files.sort()) {
 	const name = raw.title;
 	const kind = slug === 'worldwide' ? 'world' : (PLACES[slug]?.kind ?? 'country');
 	const parent = PLACES[slug]?.parent ?? null;
-	const users = raw.users.map(toUser).filter((u) => u.login);
+	const users = raw.users.map(toUser).filter((u) => u.login && !OPTOUT.has(u.login.toLowerCase()));
 	if (!users.length) continue;
 	if (raw.generated > newest) newest = raw.generated;
 
