@@ -6,6 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 target=--prod; [ "${1:-}" = "--preview" ] && target=
+# in CI: VERCEL_TOKEN plus VERCEL_ORG_ID / VERCEL_PROJECT_ID stand in for a vercel login and .vercel/project.json
+auth=(); [ -n "${VERCEL_TOKEN:-}" ] && auth=(--token "$VERCEL_TOKEN")
 node scripts/assemble.mjs
 node scripts/world.mjs
 pnpm build
@@ -14,7 +16,7 @@ pnpm build
 # uploaded, stores nothing and then fails with "Missing files". A trailing
 # newline gives those files new bytes (still the same JSON), so retry with that.
 for attempt in 1 2 3; do
-  if out=$(vercel deploy --prebuilt $target --yes --debug 2>&1); then
+  if out=$(vercel deploy --prebuilt $target --yes --debug ${auth[@]+"${auth[@]}"} 2>&1); then
     echo "$out" | grep -oE 'https://[a-z0-9-]+\.vercel\.app' | tail -1
     exit 0
   fi

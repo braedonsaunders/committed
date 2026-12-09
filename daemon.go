@@ -102,10 +102,54 @@ type daemon struct {
 	fetched  atomic.Int64
 	failed   atomic.Int64
 	started  time.Time
+	until    time.Time    // --for: no new work after this
+	working  atomic.Int64 // batches in flight
 }
 
-func runDaemon(token, dir, raw, only string, budget float64, inflight int, once bool, publish time.Duration) {
+// failure is what a scheduled run hands the next about users GitHub couldn't
+// answer, so they keep their backoff instead of being retried every run.
+type failure struct {
+	Failures int       `json:"failures"`
+	RetryAt  time.Time `json:"retryAt"`
+}
+
+func (d *daemon) failuresPath() string { return filepath.Join(d.dir, "failures.json") }
+
+func (d *daemon) loadFailures() {
+	b, err := os.ReadFile(d.failuresPath())
+	if err != nil {
+		return
+	}
+	var m map[string]failure
+	if json.Unmarshal(b, &m) != nil {
+		return
+	}
+	for login, f := range m {
+		if e := d.users[login]; e != nil && len(e.light) == 0 {
+			e.failures, e.retryAt = f.Failures, f.RetryAt
+		}
+	}
+}
+
+func (d *daemon) saveFailures() {
+	d.mu.Lock()
+	m := map[string]failure{}
+	for login, e := range d.users {
+		if e.failures > 0 {
+			m[login] = failure{e.failures, e.retryAt}
+		}
+	}
+	d.mu.Unlock()
+	if err := writeJSON(d.failuresPath(), m); err != nil {
+		log.Printf("saving failures: %v", err)
+	}
+}
+
+func runDaemon(token, dir, raw, only string, budget float64, inflight int, once bool, publish, runFor time.Duration) {
 	d := &daemon{dir: dir, raw: raw, users: map[string]*entry{}, once: once, started: time.Now(), publish: publish, scale: 1}
+	if runFor > 0 {
+		d.until = d.started.Add(runFor)
+	}
 	d.gov = github.NewGovernor(budget, inflight)
 	d.led = github.NewLedger(github.NewGithubClient(net.TokenAuth(token)), d.gov)
 	for _, sub := range []string{"users", "cohorts"} {
@@ -113,8 +157,17 @@ func runDaemon(token, dir, raw, only string, budget float64, inflight int, once 
 			log.Fatal(err)
 		}
 	}
+	if err := os.MkdirAll(raw, 0o755); err != nil {
+		log.Fatal(err)
+	}
 	d.loadPlaces(only)
 	d.loadUsers()
+	d.loadFailures()
+	for _, p := range d.places { // a fresh checkout (CI) has the store but no place files yet
+		if _, err := os.Stat(filepath.Join(d.raw, p.slug+".json")); err != nil {
+			p.dirty = true
+		}
+	}
 	log.Printf("daemon: %d places, %d users, %d with stored data", len(d.places), len(d.users), d.stored())
 
 	go d.cohortLoop()
@@ -127,6 +180,16 @@ func runDaemon(token, dir, raw, only string, budget float64, inflight int, once 
 	}
 	for {
 		d.writePlaces(false)
+		d.saveFailures()
+		if !d.until.IsZero() && time.Now().After(d.until) {
+			for wait := time.Now().Add(3 * time.Minute); d.working.Load() > 0 && time.Now().Before(wait); {
+				time.Sleep(time.Second)
+			}
+			d.writePlaces(true)
+			d.saveFailures()
+			log.Printf("daemon: time's up (%d batches abandoned in flight)", d.working.Load())
+			return
+		}
 		if once && d.finished() {
 			d.writePlaces(true)
 			log.Printf("daemon: done")
@@ -429,6 +492,9 @@ func (d *daemon) next() ([]*entry, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	now := time.Now()
+	if !d.until.IsZero() && now.After(d.until) {
+		return nil, false
+	}
 	if len(d.queue) == 0 || now.Sub(d.queueAt) > 30*time.Second {
 		d.queue = d.queue[:0]
 		for _, e := range d.users {
@@ -491,6 +557,7 @@ func (d *daemon) worker() {
 			logins[i] = e.login
 		}
 		before := d.led.Splits()
+		d.working.Add(1)
 		res := d.led.Fetch(logins, specs, rebase, now)
 		d.mu.Lock()
 		if d.led.Splits() > before { // GitHub is slow right now: smaller batches
@@ -502,6 +569,7 @@ func (d *daemon) worker() {
 		for _, e := range batch {
 			d.apply(e, res[e.login], now)
 		}
+		d.working.Add(-1) // only once its users are saved
 	}
 }
 
@@ -528,7 +596,7 @@ func (d *daemon) apply(e *entry, r github.FetchResult, now time.Time) {
 		e.retryAt = now.Add(min(10*time.Minute<<min(e.failures-1, 7), 24*time.Hour))
 		d.failed.Add(1)
 		log.Printf("failed %s (%d): %v", e.login, e.failures, r.Err)
-		if e.failures == deadAfter { // now skipped: its places may be complete without it
+		if e.failures == 1 && len(e.light) == 0 || e.failures == deadAfter { // now skipped: its places may be complete without it
 			for _, p := range e.places {
 				p.dirty = true
 			}
@@ -568,7 +636,9 @@ func (d *daemon) writePlace(p *place) {
 	ready := map[github.Month]int{}
 	for _, u := range p.cohort.Users {
 		e := d.users[strings.ToLower(u.Login)]
-		if e == nil || e.missing || e.failures >= deadAfter {
+		// skipped: gone from GitHub, or GitHub can't answer for them and we have nothing
+		// stored (someone with data still counts, on what we already have)
+		if e == nil || e.missing || e.failures >= deadAfter || (e.failures > 0 && len(e.light) == 0) {
 			if e != nil && !e.missing {
 				skipped = append(skipped, u.Login)
 			}

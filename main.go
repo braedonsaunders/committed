@@ -44,6 +44,7 @@ func main() {
 	budget := flag.Float64("concurrency", 4, "Daemon: starting requests in flight (it adapts)")
 	inflight := flag.Int("inflight", 20, "Daemon: most requests in flight")
 	once := flag.Bool("once", false, "Daemon: exit once every place is written")
+	runFor := flag.Duration("for", 0, "Daemon: stop taking work after this long, finish what's in flight, write places and exit (for scheduled CI runs; 0 = run forever)")
 	publish := flag.Duration("publish", 0, "Daemon: run web/scripts/deploy.sh this often when places changed (0 = never)")
 
 	flag.Var(&locations, "location", "Location to query")
@@ -61,7 +62,7 @@ func main() {
 		if *token == "" {
 			log.Fatal("Missing GITHUB_TOKEN")
 		}
-		runDaemon(*token, *storeDir, *rawDir, *only, *budget, *inflight, *once, *publish)
+		runDaemon(*token, *storeDir, *rawDir, *only, *budget, *inflight, *once, *publish, *runFor)
 		return
 	}
 

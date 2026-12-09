@@ -23,6 +23,8 @@ Open an issue titled **[Remove me](https://github.com/braedonsaunders/committed/
 | `web/scripts/assemble.mjs` | Computes the percentiles, scores and ranks, then writes the JSON files the site reads into `web/static/data/`. |
 | `web/` | The site: SvelteKit on Vercel. Each place's main leaderboard is prerendered. Metric pages, profiles and share cards render on demand and are cached. |
 | `web/scripts/deploy.sh` | Runs assemble, build and a prebuilt deploy to production. |
+| `.github/workflows/collect.yml` | Production: every two hours, restores the store, runs the daemon for ~100 minutes, snapshots the store and deploys. |
+| `scripts/state.sh` | Moves the store between those runs as assets on the `collector-state` release (all public data). |
 
 ```sh
 export GITHUB_TOKEN=...            # a token with no scopes; everything read is public
@@ -34,12 +36,16 @@ scripts/deploy.sh                  # publish
 
 `go run . --list-presets` lists the locations.
 
+### Production
+
+Nothing runs on a server. `.github/workflows/collect.yml` runs every two hours: it pulls the newest store snapshot (`scripts/state.sh pull`), runs `collector --daemon --for 100m`, which refreshes whoever is most out of date, finishes what's in flight and writes every place file, pushes a new snapshot (keeping the last three; a run whose store shrank refuses to push) and deploys with `web/scripts/deploy.sh`. It needs two repository secrets: `COLLECTOR_TOKEN`, a fine-grained token with public read-only access (the workflow's own token gets a fifth of the rate limit), and `VERCEL_TOKEN`. Run it by hand from the Actions tab with a different number of minutes if you need to.
+
 ### Collecting cheaply
 
 GitHub's real limit isn't rate-limit points (a place costs about 260 of 5,000 an hour). It's a [secondary limit](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api#secondary-rate-limits) of roughly 60 seconds of server time per minute, which GitHub says to estimate by response time. Parallel lanes only trip it. So the daemon is built around spending that time well:
 
 - **Month buckets.** The window is the current calendar month and the 11 before it. Each user is stored once in `data/store/` as two collections: the 11 closed months as one span, and this month so far. Closed months never change, so after one full fetch a user only needs small month-to-date refreshes. When a month begins each user is rebased once, and a place keeps serving the previous (now complete) window until its whole cohort is. Checked against GitHub: the buckets add up exactly to a single whole-window query.
-- **One paced stream.** `github/governor.go` holds a concurrency limit the way TCP does: it grows while requests succeed and halves when GitHub throttles. Timeouts mean a request was too heavy, so they shrink batches instead of concurrency.
+- **One paced stream.** `github/governor.go` holds a concurrency limit the way TCP does: it grows while requests succeed and halves when GitHub throttles. It also spends from a refilling budget of response-seconds, which stands in for GitHub's compute-time cap; the budget grows until GitHub throttles, then settles below where that happened. Timeouts mean a request was too heavy, so they shrink batches instead of concurrency.
 - **Refresh by activity.** Users active in the last 30 days refresh daily, others weekly. Cohorts (who lives where) are re-searched weekly.
 - **Cost-aware batches.** Heavy committers are queried alone, light ones together, so requests don't hit GitHub's 10-second timeout and get retried.
 
