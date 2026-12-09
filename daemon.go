@@ -35,7 +35,7 @@ const (
 	activeWithin = 30 * 24 * time.Hour
 	activeEvery  = 24 * time.Hour
 	dormantEvery = 7 * 24 * time.Hour
-	deadAfter    = 6 // failures before a user is left out of a place as skipped
+	deadAfter    = 2 // failures before a user is left out of a place as skipped (still retried)
 	writeEvery   = 10 * time.Minute
 	// Every request costs about one rate-limit point however many users it
 	// covers, and points (5,000 an hour) are the binding limit, so batches are
