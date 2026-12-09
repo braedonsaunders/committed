@@ -17,7 +17,7 @@ Open an issue titled **[Remove me](https://github.com/braedonsaunders/committed/
 
 | Part | What it does |
 | --- | --- |
-| `main.go`, `github/`, `top/` | The Go collector. For each preset location it finds the 1,000 most-followed users and reads their last 12 months of public activity from GitHub's GraphQL API. |
+| `main.go`, `github/`, `top/` | The Go collector. For each preset location it finds the most-followed users (1,000, or about one per 275 users in bigger communities) and reads their last 12 months of public activity from GitHub's GraphQL API. |
 | `scripts/daemon.sh` | Keeps every preset fresh (see below). Output goes to `data/raw/` and is never committed. |
 | `scripts/collect.sh` | The original one-shot collector: one full query per user per place. Kept for single runs. |
 | `web/scripts/assemble.mjs` | Computes the percentiles, scores and ranks, then writes the JSON files the site reads into `web/static/data/`. |

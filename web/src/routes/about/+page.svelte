@@ -13,7 +13,7 @@
 			'@context': 'https://schema.org',
 			'@type': 'FAQPage',
 			mainEntity: [
-				{ q: 'How are developers chosen?', a: 'For each place, the 1,000 most-followed GitHub users who list it as their location, ranked on their last 12 months of public activity.' },
+				{ q: 'How are developers chosen?', a: 'For each place, its most-followed GitHub users who list it as their location: 1,000, or one for about every 275 users in bigger communities, up to 10,000. They are ranked on their last 12 months of public activity. Worldwide pools everyone from every place.' },
 				{ q: 'How is the score calculated?', a: 'Each metric becomes a percentile within the location; the score is a weighted average of those percentiles from 0 to 100. Recipes change the weights, and you can tune them yourself.' },
 				{ q: 'Are prolific developers removed?', a: 'No. There are no activity caps. Accounts with nearly all commits in one starless repository are labelled, and can optionally be hidden.' },
 				{ q: 'How do I get removed?', a: 'Open an issue titled "Remove me" on github.com/braedonsaunders/committed from the GitHub account you want removed. It disappears from every page at the next refresh.' },
@@ -27,7 +27,7 @@
 	<p class="eyebrow">How it works</p>
 	<h1>Show everything.<br /><span>Hide no one.</span></h1>
 	<p class="lede">
-		For each place, we take the 1,000 most-followed GitHub users who list it as their location, read their last twelve months of public activity, and
+		For each place, we take its most-followed GitHub users who list it as their location (1,000, or one for about every 275 users in bigger communities), read their last twelve months of public activity, and
 		rank them every way that matters.
 	</p>
 

@@ -116,7 +116,7 @@
 {/snippet}
 
 <section class="wrap grid-sec">
-	<header><h2>Countries</h2><span>Top 1,000 most-followed developers each</span></header>
+	<header><h2>Countries</h2><span>Each place's most-followed developers: 1,000, more in bigger communities</span></header>
 	<div class="grid">
 		{#each countries as l, i (l.slug)}{@render card(l, i)}{/each}
 	</div>

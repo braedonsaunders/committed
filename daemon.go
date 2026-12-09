@@ -30,7 +30,7 @@ import (
 )
 
 const (
-	cohortSize   = 1000
+	cohortSize   = 1000 // at least; bigger communities get more, see cohortSizeFor
 	cohortMaxAge = 7 * 24 * time.Hour
 	activeWithin = 30 * 24 * time.Hour
 	activeEvery  = 24 * time.Hour
@@ -319,6 +319,21 @@ func (d *daemon) stored() int {
 	return n
 }
 
+// cohortSizeFor scales a place's cohort with its GitHub population: about one
+// developer per 275 users (Canada's ratio at 1,000), at least 1,000 and at most
+// 10,000. A flat 1,000 cut the United States off at ~1,550 followers against
+// Canada's ~250, so its list was celebrities rather than its most active people.
+func cohortSizeFor(total int) int {
+	n := (total/275 + 125) / 250 * 250
+	return min(max(n, cohortSize), 10000)
+}
+
+// undersized is true when a cohort was searched at a smaller size than its population calls for.
+func undersized(c *cohort) bool {
+	want := min(cohortSizeFor(c.TotalUserCount), c.TotalUserCount)
+	return float64(len(c.Users)) < 0.9*float64(want)
+}
+
 func (d *daemon) cohortLoop() {
 	for {
 		d.mu.Lock()
@@ -336,6 +351,13 @@ func (d *daemon) cohortLoop() {
 				}
 			}
 		}
+		if due == nil {
+			for _, p := range d.places {
+				if undersized(p.cohort) && (due == nil || p.cohort.TotalUserCount > due.cohort.TotalUserCount) {
+					due = p
+				}
+			}
+		}
 		d.mu.Unlock()
 		if due == nil {
 			time.Sleep(10 * time.Minute)
@@ -343,7 +365,14 @@ func (d *daemon) cohortLoop() {
 		}
 		pr := Preset(due.name)
 		q := top.Query(top.Options{Locations: pr.include, ExcludeLocations: pr.exclude})
-		users, total, minFollowers, err := d.led.SearchCohort(q, cohortSize)
+		size := cohortSize
+		if due.cohort != nil {
+			size = cohortSizeFor(due.cohort.TotalUserCount)
+		}
+		users, total, minFollowers, err := d.led.SearchCohort(q, size)
+		if err == nil && cohortSizeFor(total) > size { // first sight of a big place
+			users, total, minFollowers, err = d.led.SearchCohort(q, cohortSizeFor(total))
+		}
 		if err != nil {
 			log.Printf("cohort %s failed: %v", due.name, err)
 			time.Sleep(5 * time.Minute)
@@ -586,7 +615,7 @@ func (d *daemon) writePlace(p *place) {
 	raw := output.RawLocation{
 		Preset: p.name, Title: PresetTitle(p.name), Include: Preset(p.name).include, Exclude: Preset(p.name).exclude,
 		Checksum: PresetChecksum(p.name), Generated: now.Format(time.RFC3339),
-		Since: (window - github.WindowMonths + 1).Start().Format(time.RFC3339), Consider: cohortSize,
+		Since: (window - github.WindowMonths + 1).Start().Format(time.RFC3339), Consider: cohortSizeFor(p.cohort.TotalUserCount),
 		TotalUserCount: p.cohort.TotalUserCount, MinFollowers: p.cohort.MinFollowers, Skipped: skipped,
 		Stats: github.CollectStats{Queries: q, Cost: c}, Users: profiles,
 	}
