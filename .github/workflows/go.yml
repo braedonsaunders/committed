@@ -3,6 +3,7 @@ name: Go
 on:
   push:
     branches: [ main ]
+    paths-ignore: [ web/data.json ] # the collect workflow's data commits
   pull_request:
     branches: [ main ]
 

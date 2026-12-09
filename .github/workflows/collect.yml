@@ -1,7 +1,8 @@
 # Keeps committed.top fresh with nothing running anywhere else. Every two hours:
 # restore the collector's store from the last snapshot, collect for ~100 minutes
 # (the daemon paces itself to GitHub's limits and refreshes whoever is most out of
-# date), snapshot the store again, then rebuild and deploy the site.
+# date), snapshot the store again, then publish the site's data and commit a
+# pointer to it, which Vercel's Git integration builds and deploys.
 name: collect
 
 on:
@@ -14,8 +15,7 @@ on:
         default: '100'
 
 permissions:
-  contents: write # the state snapshots are release assets
-  actions: write # re-enable this schedule (below)
+  contents: write # snapshots and site data are release assets; the data pointer is a commit
 
 concurrency:
   group: collect
@@ -31,10 +31,7 @@ jobs:
       - name: Check secrets
         env:
           COLLECTOR_TOKEN: ${{ secrets.COLLECTOR_TOKEN }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: |
-          [ -n "$COLLECTOR_TOKEN" ] || { echo "::error::set the COLLECTOR_TOKEN secret"; exit 1; }
-          [ -n "$VERCEL_TOKEN" ] || { echo "::error::set the VERCEL_TOKEN secret"; exit 1; }
+        run: '[ -n "$COLLECTOR_TOKEN" ] || { echo "::error::set the COLLECTOR_TOKEN secret"; exit 1; }'
 
       - uses: actions/checkout@v7.0.1
 
@@ -67,18 +64,9 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Publish
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: team_DiqHke0KFGKHenlf0aepecMO
-          VERCEL_PROJECT_ID: prj_w29y0KuVV5itQrG6IMAVDqgMzopN
         run: |
-          npm install -g vercel@68.9.0
-          cd web
-          pnpm install --frozen-lockfile
-          bash scripts/deploy.sh
-
-      # GitHub turns off schedules in public repos after 60 days without commits;
-      # enabling it again from inside the run keeps it going
-      - name: Keep the schedule alive
-        if: ${{ !cancelled() }}
-        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/collect.yml/enable"
+          cd web && pnpm install --frozen-lockfile && cd ..
+          # authored as the owner: Vercel builds the owner's commits
+          git config user.name braedonsaunders
+          git config user.email 28276447+braedonsaunders@users.noreply.github.com
+          scripts/publish-data.sh

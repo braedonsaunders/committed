@@ -23,8 +23,9 @@ Open an issue titled **[Remove me](https://github.com/braedonsaunders/committed/
 | `web/scripts/assemble.mjs` | Computes the percentiles, scores and ranks, then writes the JSON files the site reads into `web/static/data/`. |
 | `web/` | The site: SvelteKit on Vercel. Each place's main leaderboard is prerendered. Metric pages, profiles and share cards render on demand and are cached. |
 | `web/scripts/deploy.sh` | Runs assemble, build and a prebuilt deploy to production. |
-| `.github/workflows/collect.yml` | Production: every two hours, restores the store, runs the daemon for ~100 minutes, snapshots the store and deploys. |
+| `.github/workflows/collect.yml` | Production: every two hours, restores the store, runs the daemon for ~100 minutes, snapshots the store and publishes the site's data. |
 | `scripts/state.sh` | Moves the store between those runs as assets on the `collector-state` release (all public data). |
+| `scripts/publish-data.sh` | Assembles the site's data, uploads it to the `site-data` release and commits `web/data.json` pointing at it. That commit is what Vercel builds; `web/scripts/fetch-data.sh` downloads the data during the build. |
 
 ```sh
 export GITHUB_TOKEN=...            # a token with no scopes; everything read is public
@@ -38,7 +39,7 @@ scripts/deploy.sh                  # publish
 
 ### Production
 
-Nothing runs on a server. `.github/workflows/collect.yml` runs every two hours: it pulls the newest store snapshot (`scripts/state.sh pull`), runs `collector --daemon --for 100m`, which refreshes whoever is most out of date, finishes what's in flight and writes every place file, pushes a new snapshot (keeping the last three; a run whose store shrank refuses to push) and deploys with `web/scripts/deploy.sh`. It needs two repository secrets: `COLLECTOR_TOKEN`, a fine-grained token with public read-only access (the workflow's own token gets a fifth of the rate limit), and `VERCEL_TOKEN`. Run it by hand from the Actions tab with a different number of minutes if you need to.
+Nothing runs on a server. `.github/workflows/collect.yml` runs every two hours: it pulls the newest store snapshot (`scripts/state.sh pull`), runs `collector --daemon --for 100m`, which refreshes whoever is most out of date, finishes what's in flight and writes every place file, then pushes a new snapshot (keeping the last three; a run whose store shrank refuses to push). `scripts/publish-data.sh` then publishes the assembled data and commits a pointer to it, and Vercel's Git integration builds that commit (the project's root directory is `web/`; commits that don't touch `web/` are skipped). The only secret is `COLLECTOR_TOKEN`, a GitHub token for the collector (the workflow's own token gets a fifth of the rate limit). Run it by hand from the Actions tab with a different number of minutes if you need to. `web/scripts/deploy.sh` still deploys straight from a local checkout.
 
 ### Collecting cheaply
 
