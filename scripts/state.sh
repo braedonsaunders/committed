@@ -23,7 +23,7 @@ pull)
     echo 0 > "$MARK"
     exit 0
   fi
-  gh release download "$TAG" -R "$REPO" -p "$latest" -O - | tar --zstd -xf - -C data
+  gh release download "$TAG" -R "$REPO" -p "$latest" -O - | zstd -dc | tar -xf - -C data
   users > "$MARK"
   echo "pulled $latest: $(cat "$MARK") users"
   ;;
@@ -38,15 +38,15 @@ push)
     gh release create "$TAG" -R "$REPO" --prerelease --title "Collector state" \
       --notes "Snapshots of the collector's store, written by the scheduled collect workflow. Not a release of the code."
   name="state-$(date -u +%Y%m%dT%H%M%SZ).tar.zst"
-  tar --zstd -cf "/tmp/$name" -C data store
+  tar -cf - -C data store | zstd -q -T0 -10 -o "/tmp/$name"
   gh release upload "$TAG" -R "$REPO" "/tmp/$name"
   rm -f "/tmp/$name"
   echo "pushed $name: $have users"
   all=$(snapshots)
   count=$(echo "$all" | grep -c . || true)
-  echo "$all" | head -n $((count > 3 ? count - 3 : 0)) | while read -r old; do
-    [ -n "$old" ] && gh release delete-asset "$TAG" "$old" -R "$REPO" -y
-  done
+  if [ "$count" -gt 3 ]; then
+    echo "$all" | head -n $((count - 3)) | while read -r old; do gh release delete-asset "$TAG" "$old" -R "$REPO" -y; done
+  fi
   ;;
 *)
   echo "usage: $0 pull|push" >&2
