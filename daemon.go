@@ -383,7 +383,7 @@ func (d *daemon) classify(e *entry, now time.Time) (task, bool) {
 
 func weight(t task) float64 {
 	if !t.e.known {
-		return 0.7 // a stranger may be anyone; about three to a request
+		return rebaseCapacity // a stranger may be anyone: alone, so a heavy one cannot time out a batch
 	}
 	if t.rebase {
 		return 0.2 + float64(t.e.commits)/3000
