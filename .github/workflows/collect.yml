@@ -1,0 +1,84 @@
+# Keeps committed.top fresh with nothing running anywhere else. Every two hours:
+# restore the collector's store from the last snapshot, collect for ~100 minutes
+# (the daemon paces itself to GitHub's limits and refreshes whoever is most out of
+# date), snapshot the store again, then rebuild and deploy the site.
+name: collect
+
+on:
+  schedule:
+    - cron: '23 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Minutes to collect for
+        default: '100'
+
+permissions:
+  contents: write # the state snapshots are release assets
+  actions: write # re-enable this schedule (below)
+
+concurrency:
+  group: collect
+  cancel-in-progress: false # a run must finish and snapshot before the next starts
+
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check secrets
+        env:
+          COLLECTOR_TOKEN: ${{ secrets.COLLECTOR_TOKEN }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          [ -n "$COLLECTOR_TOKEN" ] || { echo "::error::set the COLLECTOR_TOKEN secret"; exit 1; }
+          [ -n "$VERCEL_TOKEN" ] || { echo "::error::set the VERCEL_TOKEN secret"; exit 1; }
+
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Restore state
+        run: scripts/state.sh pull
+
+      - name: Collect
+        env:
+          GITHUB_TOKEN: ${{ secrets.COLLECTOR_TOKEN }} # a personal token: 5,000 points an hour, where the workflow's own gets 1,000
+        run: |
+          go build -o collector .
+          ./collector --daemon --for ${{ inputs.minutes || '100' }}m
+
+      - name: Save state
+        if: ${{ !cancelled() }} # progress is saved user by user, so keep it even if collecting failed
+        run: scripts/state.sh push
+
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 12.25.1
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Publish
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: team_DiqHke0KFGKHenlf0aepecMO
+          VERCEL_PROJECT_ID: prj_w29y0KuVV5itQrG6IMAVDqgMzopN
+        run: |
+          npm install -g vercel@68.9.0
+          cd web
+          pnpm install --frozen-lockfile
+          bash scripts/deploy.sh
+
+      # GitHub turns off schedules in public repos after 60 days without commits;
+      # enabling it again from inside the run keeps it going
+      - name: Keep the schedule alive
+        if: ${{ !cancelled() }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/collect.yml/enable"

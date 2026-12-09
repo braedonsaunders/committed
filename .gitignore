@@ -13,3 +13,4 @@
 
 # daemon store (users as month buckets)
 /data/store/
+!.github/workflows/*.yml
