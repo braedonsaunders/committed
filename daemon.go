@@ -221,6 +221,9 @@ func (d *daemon) loadPlaces(only string) {
 		if len(want) > 0 && !want[name] {
 			continue
 		}
+		if name == "worldwide" { // the site pools every place's cohort into Worldwide; a location-free search can't be sorted by followers
+			continue
+		}
 		p := &place{name: name, slug: strings.ReplaceAll(name, " ", "_")}
 		c := cand{p: p, pr: len(priority)}
 		if i, ok := prio[name]; ok {

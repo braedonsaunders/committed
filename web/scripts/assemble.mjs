@@ -123,14 +123,28 @@ mkdirSync(join(out, 'days'), { recursive: true });
 const people = new Map();
 const index = [];
 let newest = '';
+// Worldwide is everyone the places found, not a search of its own: GitHub can't sort an
+// unfiltered user search by followers, so that search returned arbitrary accounts
+const everyone = new Map();
 for (const f of files.sort()) {
-	const raw = JSON.parse(readFileSync(join(rawDir, f), 'utf8'));
 	const slug = f.replace(/\.json$/, '');
+	if (slug === 'worldwide') continue;
+	const raw = JSON.parse(readFileSync(join(rawDir, f), 'utf8'));
+	for (const u of raw.users) if (u.login && !everyone.has(u.login.toLowerCase())) everyone.set(u.login.toLowerCase(), u);
+	place(slug, raw);
+}
+const world = [...everyone.values()];
+place('worldwide', {
+	title: 'Worldwide', users: world, generated: newest, consider: world.length, totalUserCount: world.length,
+	minFollowers: world.reduce((m, u) => Math.min(m, u.followers), Infinity)
+});
+
+function place(slug, raw) {
 	const name = raw.title;
 	const kind = slug === 'worldwide' ? 'world' : (PLACES[slug]?.kind ?? 'country');
 	const parent = PLACES[slug]?.parent ?? null;
 	const users = raw.users.map(toUser).filter((u) => u.login && !OPTOUT.has(u.login.toLowerCase()));
-	if (!users.length) continue;
+	if (!users.length) return;
 	if (raw.generated > newest) newest = raw.generated;
 
 	const pct = percentiles(users);

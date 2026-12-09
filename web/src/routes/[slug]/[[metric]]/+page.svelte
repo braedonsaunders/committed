@@ -183,9 +183,11 @@
 	const seoRows = $derived(rank(loc.users, pct, RECIPES[0].weights, data.by));
 	const seoTitle = $derived(`${headline(data.by, loc.name)} (${year}) | ${SITE_NAME}`);
 	const leaders = $derived(seoRows.slice(0, 3).map((u) => u.name ?? u.login));
+	// Worldwide pools every place's cohort rather than running a follower search of its own
+	const whoText = $derived(loc.kind === 'world' ? `${full(loc.cohort)} GitHub developers we rank in any country or city` : `${full(loc.cohort)} most-followed GitHub developers in ${loc.name}`);
 	const seoDescription = $derived(
 		data.by === 'score'
-			? `${leaders.join(', ')} lead the ${full(loc.cohort)} most-followed GitHub developers in ${loc.name}. Ranked by commits, merged PRs, reviews and reach, updated ${updated}. No caps.`
+			? `${leaders.join(', ')} lead the ${whoText}. Ranked by commits, merged PRs, reviews and reach, updated ${updated}. No caps.`
 			: `${leaders[0]} leads ${loc.name} with ${fmt(seoRows[0]?.[data.by] as number)} ${metric(data.by).unit} in the last 12 months, ahead of ${leaders.slice(1).join(' and ')}. Full uncapped ${metric(data.by).label} ranking, updated ${updated}.`
 	);
 	const bestBy = $derived(
@@ -224,7 +226,7 @@
 			'@context': 'https://schema.org',
 			'@type': 'Dataset',
 			name: `GitHub developer rankings: ${loc.name}`,
-			description: `Last-12-month public GitHub activity for the ${full(loc.cohort)} most-followed developers in ${loc.name}: commits, merged pull requests, reviews, repositories, reach and active days.`,
+			description: `Last-12-month public GitHub activity for the ${whoText}: commits, merged pull requests, reviews, repositories, reach and active days.`,
 			url: abs(locationPath(loc.slug)),
 			dateModified: loc.generated,
 			temporalCoverage: `${new Date(new Date(loc.generated).getTime() - 365 * 864e5).toISOString().slice(0, 10)}/${loc.generated.slice(0, 10)}`,
@@ -248,7 +250,7 @@
 			<span class="flag">{loc.flag}</span>
 			<nav class="crumbs" aria-label="Breadcrumb"><a href="/">All places</a>{#if parentLoc}<span>/</span><a href={locationPath(parentLoc.slug)}>{parentLoc.name}</a>{/if}<span>/</span><span aria-current="page">{kindLabel}</span></nav>
 			<span class="dot"></span>
-			<span class="cohort">{full(loc.cohort)} most-followed devs · ≥ {loc.minFollowers} followers</span>
+			<span class="cohort">{#if loc.kind === 'world'}{full(loc.cohort)} devs from every place{:else}{full(loc.cohort)} most-followed devs · ≥ {loc.minFollowers} followers{/if}</span>
 			{#if loc.preview}<span class="preview"><i></i>Preview · fictional data</span>{/if}
 		</div>
 		<h1><span class="pre">{headlinePre(by, loc.name)}</span><span class="name">{loc.name}</span></h1>
@@ -390,7 +392,11 @@
 	<div class="cols">
 		<div class="prose">
 			<p>
-				These rankings cover the {full(loc.cohort)} most-followed GitHub users who list {loc.name} as their location (at least {loc.minFollowers} followers).
+				{#if loc.kind === 'world'}
+					These rankings pool all {full(loc.cohort)} developers ranked in any of our countries and cities, each counted once.
+				{:else}
+					These rankings cover the {full(loc.cohort)} most-followed GitHub users who list {loc.name} as their location (at least {loc.minFollowers} followers).
+				{/if}
 				Over the last 12 months the top {loc.users.length} made <strong>{full(totals.commits)}</strong> public commits, merged
 				<strong>{full(totals.merged)}</strong> pull requests and gave <strong>{full(totals.reviews)}</strong> code reviews across
 				<strong>{full(totals.repos)}</strong> repositories.

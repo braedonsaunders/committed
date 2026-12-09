@@ -8,8 +8,11 @@
 	// the framework-neutral entry points: the /sveltekit ones import $app/stores, which SvelteKit 3 removed
 	import { inject } from '@vercel/analytics';
 	import { injectSpeedInsights } from '@vercel/speed-insights';
+	import { polyfillCountryFlagEmojis } from 'country-flag-emoji-polyfill';
 
 	if (browser) {
+		// Windows has no flag emoji: there, and only there, this loads a flags-only font (77 KB)
+		polyfillCountryFlagEmojis('Twemoji Country Flags', '/fonts/TwemojiCountryFlags.woff2');
 		inject({ mode: dev ? 'development' : 'production', framework: 'sveltekit' });
 		const speed = injectSpeedInsights({ framework: 'sveltekit', route: page.route.id ?? null });
 		afterNavigate(() => speed?.setRoute(page.route.id ?? null));
