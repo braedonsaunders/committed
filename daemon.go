@@ -487,6 +487,11 @@ func (d *daemon) apply(e *entry, r github.FetchResult, now time.Time) {
 		e.retryAt = now.Add(min(10*time.Minute<<min(e.failures-1, 7), 24*time.Hour))
 		d.failed.Add(1)
 		log.Printf("failed %s (%d): %v", e.login, e.failures, r.Err)
+		if e.failures == deadAfter { // now skipped: its places may be complete without it
+			for _, p := range e.places {
+				p.dirty = true
+			}
+		}
 		return
 	}
 	e.failures = 0
