@@ -30,7 +30,7 @@ pull)
 push)
   have=$(users)
   had=$(cat "$MARK" 2>/dev/null || echo 0)
-  if [ "$have" -lt $((had * 9 / 10)) ]; then
+  if [ "$have" -eq 0 ] || [ "$have" -lt $((had * 9 / 10)) ]; then
     echo "refusing to push: store has $have users, the snapshot it came from had $had" >&2
     exit 1
   fi
