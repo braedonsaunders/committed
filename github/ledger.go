@@ -16,6 +16,7 @@ import (
 	"log"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -389,7 +390,13 @@ type collectionData struct {
 }
 
 // Ledger fetches buckets for batches of users through one paced collector.
-type Ledger struct{ c *collector }
+type Ledger struct {
+	c      *collector
+	splits atomic.Int64 // batches GitHub couldn't answer in time
+}
+
+// Splits is how many batches have timed out and been split so far.
+func (l *Ledger) Splits() int64 { return l.splits.Load() }
 
 func NewLedger(client HTTPGithubClient, gov *Governor) *Ledger {
 	return &Ledger{c: &collector{client: client, gov: gov}}
@@ -438,6 +445,7 @@ func (l *Ledger) fetch(logins []string, specs []Spec, withStars bool, now time.T
 		return
 	}
 	if len(logins) > 1 {
+		l.splits.Add(1)
 		log.Printf("Batch of %d failed (%.80v), splitting", len(logins), err)
 		half := len(logins) / 2
 		l.fetch(logins[:half], specs, withStars, now, out)

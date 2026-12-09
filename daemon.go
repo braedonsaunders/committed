@@ -96,6 +96,7 @@ type daemon struct {
 	queue    []task
 	queueAt  time.Time
 	once     bool
+	scale    float64       // batch size multiplier: shrinks when batches time out, regrows while they don't
 	publish  time.Duration // run web/scripts/deploy.sh this often when places changed; 0 = never
 	changed  atomic.Bool
 	fetched  atomic.Int64
@@ -104,7 +105,7 @@ type daemon struct {
 }
 
 func runDaemon(token, dir, raw, only string, budget float64, inflight int, once bool, publish time.Duration) {
-	d := &daemon{dir: dir, raw: raw, users: map[string]*entry{}, once: once, started: time.Now(), publish: publish}
+	d := &daemon{dir: dir, raw: raw, users: map[string]*entry{}, once: once, started: time.Now(), publish: publish, scale: 1}
 	d.gov = github.NewGovernor(budget, inflight)
 	d.led = github.NewLedger(github.NewGithubClient(net.TokenAuth(token)), d.gov)
 	for _, sub := range []string{"users", "cohorts"} {
@@ -386,7 +387,7 @@ func weight(t task) float64 {
 		return rebaseCapacity // a stranger may be anyone: alone, so a heavy one cannot time out a batch
 	}
 	if t.rebase {
-		return 0.2 + float64(t.e.commits)/3000
+		return 0.6 + float64(t.e.commits)/3000 // GitHub takes ~1s per developer to rebase; batches of ~3 stay well inside its 10s timeout
 	}
 	return 0.08 + float64(t.e.commits)/12/2000
 }
@@ -420,9 +421,9 @@ func (d *daemon) next() ([]*entry, bool) {
 		if len(batch) == 0 {
 			rebase = t.rebase
 		}
-		capacity := mtdCapacity
+		capacity := mtdCapacity * d.scale
 		if rebase {
-			capacity = rebaseCapacity
+			capacity = rebaseCapacity * d.scale
 		}
 		if t.rebase == rebase && (len(batch) == 0 || load+weight(t) <= capacity) {
 			batch = append(batch, t.e)
@@ -457,7 +458,15 @@ func (d *daemon) worker() {
 		for i, e := range batch {
 			logins[i] = e.login
 		}
+		before := d.led.Splits()
 		res := d.led.Fetch(logins, specs, rebase, now)
+		d.mu.Lock()
+		if d.led.Splits() > before { // GitHub is slow right now: smaller batches
+			d.scale = max(0.1, d.scale*0.7)
+		} else if len(batch) > 1 {
+			d.scale = min(1.5, d.scale*1.02)
+		}
+		d.mu.Unlock()
 		for _, e := range batch {
 			d.apply(e, res[e.login], now)
 		}
@@ -663,6 +672,7 @@ func (d *daemon) statusLoop() {
 				classes[t.class]++
 			}
 		}
+		scale := d.scale
 		written := 0
 		for _, p := range d.places {
 			if !p.written.IsZero() {
@@ -675,7 +685,7 @@ func (d *daemon) statusLoop() {
 		q, c := d.led.Stats()
 		dq, dc := q-lastQ, c-lastC
 		lastQ, lastC = q, c
-		log.Printf("status: places %d/%d | todo new %d, new month %d, stale %d | fetched %d (%.0f/min) failed %d | concurrency %.1f inflight %d, %.0fs of responses | %d queries %d points | limited %d errors %d",
-			written, len(d.places), classes[0], classes[1], classes[2], d.fetched.Load(), float64(d.fetched.Load())/mins, d.failed.Load(), limit, inflight, used, dq, dc, limited, failedReq)
+		log.Printf("status: places %d/%d | todo new %d, new month %d, stale %d | fetched %d (%.0f/min) failed %d | concurrency %.1f inflight %d, %.0fs of responses (budget %.0fs) | batch x%.2f | %d queries %d points | limited %d errors %d",
+			written, len(d.places), classes[0], classes[1], classes[2], d.fetched.Load(), float64(d.fetched.Load())/mins, d.failed.Load(), limit, inflight, used, d.gov.Rate()*60, scale, dq, dc, limited, failedReq)
 	}
 }

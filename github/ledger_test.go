@@ -100,3 +100,22 @@ func TestGovernorAIMD(t *testing.T) {
 		t.Fatalf("after throttle %v limited %d", l, n)
 	}
 }
+
+func TestGovernorComputeBudget(t *testing.T) {
+	g := NewGovernor(8, 16)
+	g.mu.Lock()
+	g.credit, g.avg = 0.5, 1 // less credit than one average request
+	g.mu.Unlock()
+	started := make(chan struct{})
+	go func() { g.Acquire()(false, false); close(started) }()
+	select {
+	case <-started:
+		t.Fatal("started without credit")
+	case <-time.After(300 * time.Millisecond): // 0.75s/s refill reaches 1s after ~0.67s
+	}
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("never refilled")
+	}
+}
