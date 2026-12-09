@@ -463,8 +463,8 @@ func (d *daemon) worker() {
 		d.mu.Lock()
 		if d.led.Splits() > before { // GitHub is slow right now: smaller batches
 			d.scale = max(0.1, d.scale*0.7)
-		} else if len(batch) > 1 {
-			d.scale = min(1.5, d.scale*1.02)
+		} else {
+			d.scale = min(1.5, d.scale*1.02) // solo successes count too, or a collapsed scale never recovers
 		}
 		d.mu.Unlock()
 		for _, e := range batch {
