@@ -40,11 +40,12 @@ type Governor struct {
 	failed      int      // timeouts and server errors seen
 	cutAt       time.Time
 
-	credit float64   // response-seconds we may still spend
-	rate   float64   // credit regained per second
-	burst  float64   // most credit we hold
-	avg    float64   // moving average of response time, the reservation
-	filled time.Time // when credit was last topped up
+	credit  float64   // response-seconds we may still spend
+	rate    float64   // credit regained per second
+	burst   float64   // most credit we hold
+	avg     float64   // moving average of response time, the reservation
+	filled  time.Time // when credit was last topped up
+	ceiling float64   // learned: a little under the rate GitHub last throttled at
 }
 
 const (
@@ -55,7 +56,7 @@ const (
 
 func NewGovernor(start float64, maxInflight int) *Governor {
 	return &Governor{limit: max(1, start), maxInflight: maxInflight,
-		credit: computeBurst, rate: computeRate, burst: computeBurst, avg: 1, filled: time.Now()}
+		credit: computeBurst, rate: computeRate, burst: computeBurst, avg: 1, filled: time.Now(), ceiling: computeMax}
 }
 
 func (g *Governor) refill(now time.Time) {
@@ -104,6 +105,9 @@ func (g *Governor) done(start time.Time, reserved float64, limited, failed bool)
 	case limited:
 		g.limited++
 		if time.Since(g.cutAt) > 20*time.Second {
+			// GitHub averages over minutes, so each throttle costs a long pause: remember
+			// where it happened and settle below it rather than probing back up to it
+			g.ceiling = max(1, g.rate*0.85)
 			g.rate = max(0.5, g.rate*0.7)
 			g.credit = min(g.credit, 0)
 		}
@@ -112,7 +116,8 @@ func (g *Governor) done(start time.Time, reserved float64, limited, failed bool)
 		g.failed++
 	default:
 		g.limit = min(float64(g.maxInflight), g.limit+1/g.limit)
-		g.rate = min(computeMax, g.rate+0.005*dur) // per second used, so batching doesn't slow the probe
+		g.rate = min(g.ceiling, g.rate+0.005*dur)         // per second used, so batching doesn't slow the probe
+		g.ceiling = min(computeMax, g.ceiling+0.0002*dur) // and the ceiling creeps back up, slowly
 	}
 }
 
