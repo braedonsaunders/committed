@@ -48,7 +48,7 @@ type Governor struct {
 }
 
 const (
-	computeRate  = 0.75 // start at 45s of GitHub's time per minute, under its 60s cap
+	computeRate  = 1.5 // start at 90s of GitHub's time per minute: response time runs well above CPU time, and that much has been seen not to throttle
 	computeMax   = 4
 	computeBurst = 15
 )
@@ -112,7 +112,7 @@ func (g *Governor) done(start time.Time, reserved float64, limited, failed bool)
 		g.failed++
 	default:
 		g.limit = min(float64(g.maxInflight), g.limit+1/g.limit)
-		g.rate = min(computeMax, g.rate+0.005)
+		g.rate = min(computeMax, g.rate+0.005*dur) // per second used, so batching doesn't slow the probe
 	}
 }
 
