@@ -1,8 +1,8 @@
 # Keeps committed.top fresh with nothing running anywhere else. Every two hours:
 # restore the collector's store from the last snapshot, collect for ~100 minutes
 # (the daemon paces itself to GitHub's limits and refreshes whoever is most out of
-# date), snapshot the store again, then publish the site's data and commit a
-# pointer to it, which Vercel's Git integration builds and deploys.
+# date), snapshot the store again. Every ~6 hours it also publishes the site's
+# data and commits a pointer to it, which Vercel's Git integration builds and deploys.
 name: collect
 
 on:
@@ -13,6 +13,10 @@ on:
       minutes:
         description: Minutes to collect for
         default: '100'
+      publish:
+        description: Publish even if the last publish was under 6 hours ago
+        type: boolean
+        default: false
 
 permissions:
   contents: write # snapshots and site data are release assets; the data pointer is a commit
@@ -69,4 +73,4 @@ jobs:
           # authored as the owner: Vercel builds the owner's commits
           git config user.name braedonsaunders
           git config user.email 28276447+braedonsaunders@users.noreply.github.com
-          scripts/publish-data.sh
+          FORCE_PUBLISH=${{ inputs.publish && '1' || '' }} scripts/publish-data.sh

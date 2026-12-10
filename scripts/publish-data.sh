@@ -6,6 +6,14 @@
 # so redeploying a recent commit still finds its data.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# every deploy starts Vercel's caches over and costs a build, so publish at most
+# every PUBLISH_EVERY hours (default 6) even though collection runs every two
+every=${PUBLISH_EVERY:-6}
+if [ -f web/data.json ] && [ "${FORCE_PUBLISH:-}" != 1 ]; then
+  last=$(node -p "Date.parse(require('./web/data.json').generated)")
+  age_h=$(node -p "Math.floor((Date.now() - $last) / 3600000)")
+  if [ "$age_h" -lt "$((every - 1))" ]; then echo "last published ${age_h}h ago; next after ${every}h"; exit 0; fi
+fi
 REPO=${GITHUB_REPOSITORY:-braedonsaunders/committed}
 TAG=site-data
 (cd web && node scripts/assemble.mjs && node scripts/world.mjs)
