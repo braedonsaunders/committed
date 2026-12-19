@@ -17,7 +17,7 @@ const TOTAL_W = Object.values(W).reduce((a, b) => a + b, 0);
 // ---------- place metadata ----------
 const REGION = new Intl.DisplayNames(['en'], { type: 'region' });
 // retired codes share names with current ones (FX France, DD Germany, YU/CS Serbia, YD Yemen)
-const RETIRED = new Set(['AN', 'BU', 'CS', 'DD', 'FX', 'NT', 'SU', 'TP', 'YD', 'YU', 'ZR', 'QO', 'EU', 'UN', 'EZ']);
+const RETIRED = new Set(['AN', 'BU', 'CS', 'DD', 'FX', 'NT', 'SU', 'TP', 'YD', 'YU', 'ZR', 'QO', 'EU', 'UN', 'EZ', 'VD']);
 const CODE_BY_NAME = new Map();
 for (let a = 65; a <= 90; a++)
 	for (let b = 65; b <= 90; b++) {
